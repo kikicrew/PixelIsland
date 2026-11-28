@@ -147,6 +147,16 @@ class MainActivity : Activity() {
 
         header("모양과 동작")
         root.addView(Switch(this).apply {
+            text = "평소 섬을 아이폰처럼 알약 모양으로 (끄면 카메라 링)"
+            textSize = 16f
+            isChecked = Prefs.pillIdle(this@MainActivity)
+            setPadding(0, pad / 2, 0, pad / 2)
+            setOnCheckedChangeListener { _, on ->
+                Prefs.setPillIdle(this@MainActivity, on)
+                NotiListener.instance?.applySettings()
+            }
+        })
+        root.addView(Switch(this).apply {
             text = "섬 테두리·배경 색 효과"
             textSize = 16f
             isChecked = Prefs.glow(this@MainActivity)

@@ -72,6 +72,14 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
             if (!animating) settle(shape)
         }
 
+    /** 평소 섬을 아이폰처럼 알약 모양으로 (false면 카메라만 감싸는 링) */
+    var pillIdle = true
+        set(v) {
+            field = v
+            readCutout()
+            if (!animating) settle(shape)
+        }
+
     /** 아무것도 없을 때도 링을 보여줄지 */
     var idlePill = true
         set(v) {
@@ -87,10 +95,13 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private val pressMargin = dpi(8)
     private var screenW = ctx.resources.displayMetrics.widthPixels
     private var hole = Rect(screenW / 2 - dpi(12), dpi(10), screenW / 2 + dpi(12), dpi(34))
-    private fun idleW() = hole.width() + ringPad * 2
+    /** 카메라를 감싸는 원 크기 */
+    private fun camW() = hole.width() + ringPad * 2
+    /** 평소 섬 너비: 알약(아이폰처럼) 또는 카메라 링 */
+    private fun idleW() = if (pillIdle) min(screenW / 2, max(camW(), (idleH() * 3.3f).roundToInt())) else camW()
     private fun idleH() = hole.height() + ringPad * 2
-    private fun compactW() = min(screenW - dpi(24), idleW() + dpi(46) * 2)
-    private fun eventW() = min(screenW - dpi(24), idleW() + dpi(84) * 2)
+    private fun compactW() = min(screenW - dpi(24), max(camW() + dpi(46) * 2, idleW() + dpi(40)))
+    private fun eventW() = min(screenW - dpi(24), max(camW() + dpi(84) * 2, idleW() + dpi(80)))
     private fun expW() = min(screenW - dpi(20), dpi(440))
     private fun windowTop() = max(0, hole.top - ringPad)
 
@@ -125,6 +136,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private val eLabel = TextView(ctx)
     private val eValue = TextView(ctx)
     private val eLock = LockView(ctx)
+    private val eIcon = ImageView(ctx)
     private val eBattery = BatteryView(ctx)
 
     // 색 효과: 테두리(keyline)와 펼친 카드 뒤 은은한 색
@@ -457,10 +469,10 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         Shape.IDLE -> Size(idleW().toFloat(), idleH().toFloat(), idleH() / 2f)
         Shape.COMPACT -> Size(compactW().toFloat(), idleH().toFloat(), idleH() / 2f)
         Shape.EVENT -> Size(eventWidth().toFloat(), idleH().toFloat(), idleH() / 2f)
-        Shape.ALERT -> Size(expW().toFloat(), max(measure(alertView), idleH() * 2).toFloat(), dp(32f))
+        Shape.ALERT -> Size(expW().toFloat(), max(measure(alertView), idleH() * 2).toFloat(), dp(28f))
         Shape.EXPANDED -> {
             val v = contentFor(s) ?: actView
-            Size(expW().toFloat(), max(measure(v), idleH() * 2).toFloat(), dp(40f))
+            Size(expW().toFloat(), max(measure(v), idleH() * 2).toFloat(), dp(32f))
         }
     }
 
@@ -511,8 +523,8 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
                 val f = it.animatedValue as Float
                 val t = f * ms / 1000f
                 // 가로·세로를 서로 다른 스프링으로 움직여 젤리처럼 늘어나는 느낌
-                val kw = if (growing) spring(t, 0.70, 0.40) else damped(t, 0.30)
-                val kh = if (growing) spring(t, 0.60, 0.50) else damped(t, 0.38)
+                val kw = if (growing) spring(t, 0.76, 0.40) else damped(t, 0.30)
+                val kh = if (growing) spring(t, 0.68, 0.48) else damped(t, 0.36)
                 curW = fw + (target.w - fw) * kw
                 curH = fh + (target.h - fh) * kh
                 curR = fr + (target.r - fr) * kh.coerceIn(0f, 1f)
@@ -705,10 +717,10 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         cWave.layoutParams = LinearLayout.LayoutParams(dpi(22), max(dpi(10), ih - dpi(14)))
         compactView.setPadding(dpi(4) + ringPad, 0, dpi(10) + ringPad, 0)
         eventView.setPadding(dpi(12) + ringPad, 0, dpi(12) + ringPad, 0)
-        val side = (eventW() - idleW()) / 2 - dpi(16)
+        val side = (eventW() - camW()) / 2 - dpi(16)
         eLabel.maxWidth = side
         eValue.maxWidth = side
-        cText.maxWidth = (compactW() - idleW()) / 2 - dpi(10)
+        cText.maxWidth = (compactW() - camW()) / 2 - dpi(10)
 
         for (v in listOf(alertView, mediaView, actView)) {
             v.layoutParams = (v.layoutParams as FrameLayout.LayoutParams).apply { width = expW() }
@@ -746,7 +758,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private fun styleTitle(t: TextView) {
         t.setTextColor(Color.WHITE)
         t.textSize = 15f
-        t.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        t.typeface = PixelStyle.text(500)
         t.maxLines = 1
         t.ellipsize = TextUtils.TruncateAt.END
     }
@@ -761,7 +773,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         compactView.addView(cWave, LinearLayout.LayoutParams(dpi(22), dpi(16)))
         cText.setTextColor(Color.WHITE)
         cText.textSize = 13f
-        cText.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        cText.typeface = PixelStyle.text(500)
         cText.maxLines = 1
         cText.ellipsize = TextUtils.TruncateAt.END
         compactView.addView(cText)
@@ -774,12 +786,13 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         eventView.alpha = 0f
         for (t in listOf(eLabel, eValue)) {
             t.textSize = 13f
-            t.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            t.typeface = PixelStyle.text(500)
             t.maxLines = 1
             t.ellipsize = TextUtils.TruncateAt.END
         }
         eLabel.setTextColor(Color.WHITE)
         eventView.addView(eLock, LinearLayout.LayoutParams(dpi(20), dpi(20)))
+        eventView.addView(eIcon, LinearLayout.LayoutParams(dpi(18), dpi(18)).apply { marginEnd = dpi(6) })
         eventView.addView(eLabel)
         eventView.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
         eventView.addView(eValue)
@@ -800,13 +813,15 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         styleTitle(aTitle)
         top.addView(aTitle, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        aApp.setTextColor(Color.parseColor("#8E8E93"))
+        aApp.setTextColor(PixelStyle.faint(context))
+        aApp.typeface = PixelStyle.text(400)
         aApp.textSize = 12f
         aApp.maxLines = 1
         aApp.setPadding(dpi(8), 0, 0, 0)
         top.addView(aApp)
         col.addView(top)
-        aBody.setTextColor(Color.parseColor("#D1D1D6"))
+        aBody.setTextColor(PixelStyle.subtle(context))
+        aBody.typeface = PixelStyle.text(400)
         aBody.textSize = 14f
         aBody.maxLines = 2
         aBody.ellipsize = TextUtils.TruncateAt.END
@@ -832,7 +847,8 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         row.addView(mArt, LinearLayout.LayoutParams(dpi(56), dpi(56)))
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(12), 0, dpi(8), 0) }
         styleTitle(mTitle)
-        mArtist.setTextColor(Color.parseColor("#AEAEB2"))
+        mArtist.setTextColor(PixelStyle.subtle(context))
+        mArtist.typeface = PixelStyle.text(400)
         mArtist.textSize = 13f
         mArtist.maxLines = 1
         mArtist.ellipsize = TextUtils.TruncateAt.END
@@ -844,12 +860,13 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
 
         val bar = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         for (t in listOf(mElapsed, mRemain)) {
-            t.setTextColor(Color.parseColor("#8E8E93"))
+            t.setTextColor(PixelStyle.faint(context))
             t.textSize = 11f
-            t.typeface = Typeface.MONOSPACE
+            t.typeface = PixelStyle.text(400)
+            t.fontFeatureSettings = "tnum"
         }
         mBar.max = 1000
-        mBar.progressTintList = ColorStateList.valueOf(Color.WHITE)
+        mBar.progressTintList = ColorStateList.valueOf(PixelStyle.accent(context))
         mBar.progressBackgroundTintList = ColorStateList.valueOf(Color.parseColor("#3AFFFFFF"))
         bar.addView(mElapsed)
         bar.addView(mBar, LinearLayout.LayoutParams(0, dpi(4), 1f).apply { marginStart = dpi(8); marginEnd = dpi(8) })
@@ -878,9 +895,13 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
             }
             controls.addView(b, LinearLayout.LayoutParams(dpi(size), dpi(size)).apply { marginStart = dpi(14); marginEnd = dpi(14) })
         }
-        btn(ImageButton(context), android.R.drawable.ic_media_previous, 44) { it.skipToPrevious() }
-        btn(mPlay, android.R.drawable.ic_media_pause, 52) { tc -> if (media?.playing == true) tc.pause() else tc.play() }
-        btn(ImageButton(context), android.R.drawable.ic_media_next, 44) { it.skipToNext() }
+        btn(ImageButton(context), R.drawable.ic_skip_prev, 44) { it.skipToPrevious() }
+        btn(mPlay, R.drawable.ic_pause, 56) { tc -> if (media?.playing == true) tc.pause() else tc.play() }
+        btn(ImageButton(context), R.drawable.ic_skip_next, 44) { it.skipToNext() }
+        // 픽셀 미디어 플레이어처럼 둥근 사각형 재생 버튼
+        mPlay.background = GradientDrawable().apply { setColor(PixelStyle.accent(context)); cornerRadius = dp(20f) }
+        mPlay.setColorFilter(PixelStyle.onAccent(context))
+        mPlay.setPadding(dpi(14), dpi(14), dpi(14), dpi(14))
         mediaView.addView(controls, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dpi(4) })
 
         card.addView(mediaView, topCenter(dpi(300), ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -895,15 +916,17 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         row.addView(xIcon, LinearLayout.LayoutParams(dpi(44), dpi(44)))
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(12), 0, dpi(8), 0) }
         styleTitle(xTitle)
-        xText.setTextColor(Color.parseColor("#AEAEB2"))
+        xText.setTextColor(PixelStyle.subtle(context))
+        xText.typeface = PixelStyle.text(400)
         xText.textSize = 13f
         xText.maxLines = 2
         xText.ellipsize = TextUtils.TruncateAt.END
         col.addView(xTitle)
         col.addView(xText)
         row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        xBig.textSize = 26f
-        xBig.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+        xBig.textSize = 28f
+        xBig.typeface = PixelStyle.display(400)
+        xBig.fontFeatureSettings = "tnum"
         xBig.maxLines = 1
         row.addView(xBig)
         actView.addView(row)
@@ -977,8 +1000,9 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
                 gravity = Gravity.CENTER
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
-                setTextColor(Color.WHITE)
-                background = GradientDrawable().apply { setColor(Color.parseColor("#2C2C2E")); cornerRadius = dp(14f) }
+                typeface = PixelStyle.text(500)
+                setTextColor(PixelStyle.accent(context))
+                background = GradientDrawable().apply { setColor(withAlpha(PixelStyle.accent(context), 0x2E)); cornerRadius = dp(20f) }
                 setPadding(dpi(10), dpi(10), dpi(10), dpi(10))
                 setOnClickListener {
                     performHapticFeedback(HapticFeedbackConstants.CONFIRM)
@@ -999,6 +1023,11 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         eValue.setTextColor(e.color)
         eLabel.visibility = if (e.label.isEmpty()) View.GONE else View.VISIBLE
         eLock.visibility = if (e.kind == EventInfo.UNLOCK) View.VISIBLE else View.GONE
+        if (e.icon != 0) {
+            eIcon.setImageResource(e.icon)
+            eIcon.setColorFilter(e.color)
+            eIcon.visibility = View.VISIBLE
+        } else eIcon.visibility = View.GONE
         eBattery.visibility = if (e.kind == EventInfo.BATTERY) View.VISIBLE else View.GONE
         if (e.kind == EventInfo.UNLOCK) eLock.playOpen()
         if (e.kind == EventInfo.BATTERY) { eBattery.color = e.color; eBattery.fillTo(e.level) }
@@ -1007,7 +1036,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
 
     /** 잠금 해제는 자물쇠만 보이도록 좁게 */
     private fun eventWidth(): Int =
-        if ((pop as? EventInfo)?.kind == EventInfo.UNLOCK) min(screenW - dpi(24), idleW() + dpi(34) * 2) else eventW()
+        if ((pop as? EventInfo)?.kind == EventInfo.UNLOCK) min(screenW - dpi(24), max(camW() + dpi(34) * 2, idleW() + dpi(24))) else eventW()
 
     private fun bindMedia(m: MediaState) {
         if (m.art != null) mArt.setImageBitmap(m.art) else mArt.setImageDrawable(m.appIcon)
@@ -1016,7 +1045,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         mArtist.visibility = if (m.artist.isEmpty()) View.GONE else View.VISIBLE
         mWave.color = m.accent
         mWave.playing = m.playing && shape == Shape.EXPANDED
-        mPlay.setImageResource(if (m.playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
+        mPlay.setImageResource(if (m.playing) R.drawable.ic_pause else R.drawable.ic_play)
         updatePosition()
     }
 
@@ -1218,7 +1247,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         return (1 - exp(-omega * t) * (1 + omega * t)).toFloat()
     }
 
-    private fun springPop(t: Float) = spring(t, 0.5, 0.36)
+    private fun springPop(t: Float) = spring(t, 0.58, 0.36)
 
     // ======================= 터치 =======================
 

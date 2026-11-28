@@ -96,10 +96,10 @@ class NotiListener : NotificationListenerService() {
         val progress = if (max > 0) (ex.getInt(Notification.EXTRA_PROGRESS, 0) * 100 / max).coerceIn(0, 100) else -1
         val countDown = ex.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false)
         val accent = when {
-            cat == Notification.CATEGORY_CALL -> Color.parseColor("#34C759")
-            chrono -> Color.parseColor("#FF9F0A")
+            cat == Notification.CATEGORY_CALL -> PixelStyle.GREEN
+            chrono -> PixelStyle.accent3(this)
             n.color != 0 && n.color != Notification.COLOR_DEFAULT -> brighten(n.color)
-            else -> Color.parseColor("#34C759")
+            else -> PixelStyle.accent(this)
         }
         val a = ActivityState(
             key = sbn.key,
@@ -152,7 +152,7 @@ class NotiListener : NotificationListenerService() {
                 Intent.ACTION_POWER_CONNECTED -> {
                     val level = batteryLevel()
                     event(
-                        EventInfo("⚡ 충전 중", if (level >= 0) "$level%" else "", Color.parseColor("#34C759"),
+                        EventInfo("충전 중", if (level >= 0) "$level%" else "", PixelStyle.GREEN, icon = R.drawable.ic_bolt,
                             kind = EventInfo.BATTERY, level = level),
                         2800
                     )
@@ -162,12 +162,12 @@ class NotiListener : NotificationListenerService() {
                 }
                 Intent.ACTION_BATTERY_LOW -> {
                     val level = batteryLevel()
-                    event(EventInfo("🪫 배터리 부족", if (level >= 0) "$level%" else "", Color.parseColor("#FF453A")))
+                    event(EventInfo("배터리 부족", if (level >= 0) "$level%" else "", PixelStyle.ERROR, icon = R.drawable.ic_battery_alert))
                 }
                 AudioManager.RINGER_MODE_CHANGED_ACTION -> when (i.getIntExtra(AudioManager.EXTRA_RINGER_MODE, -1)) {
-                    AudioManager.RINGER_MODE_SILENT -> event(EventInfo("🔕 무음", "켜짐", Color.parseColor("#FF9F0A")))
-                    AudioManager.RINGER_MODE_VIBRATE -> event(EventInfo("📳 진동", "켜짐", Color.parseColor("#BF5AF2")))
-                    AudioManager.RINGER_MODE_NORMAL -> event(EventInfo("🔔 소리", "켜짐", Color.WHITE))
+                    AudioManager.RINGER_MODE_SILENT -> event(EventInfo("무음", "켜짐", PixelStyle.accent3(this@NotiListener), icon = R.drawable.ic_bell_off))
+                    AudioManager.RINGER_MODE_VIBRATE -> event(EventInfo("진동", "켜짐", PixelStyle.accent2(this@NotiListener), icon = R.drawable.ic_vibration))
+                    AudioManager.RINGER_MODE_NORMAL -> event(EventInfo("소리", "켜짐", PixelStyle.accent(this@NotiListener), icon = R.drawable.ic_bell))
                 }
             }
         }
@@ -179,12 +179,12 @@ class NotiListener : NotificationListenerService() {
             if (!Prefs.enabled(this@NotiListener) || !Prefs.events(this@NotiListener)) return
             added.firstOrNull { isHeadset(it) }?.let { d ->
                 val name = d.productName?.toString()?.takeIf { it.isNotBlank() } ?: "이어폰"
-                event(EventInfo("🎧 $name", "연결됨", Color.parseColor("#0A84FF")))
+                event(EventInfo(name, "연결됨", PixelStyle.accent(this@NotiListener), icon = R.drawable.ic_headphones))
             }
         }
         override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) {
             if (!Prefs.enabled(this@NotiListener) || !Prefs.events(this@NotiListener)) return
-            if (removed.any { isHeadset(it) }) event(EventInfo("🎧 이어폰", "연결 해제", Color.parseColor("#8E8E93")))
+            if (removed.any { isHeadset(it) }) event(EventInfo("이어폰", "연결 해제", PixelStyle.faint(this@NotiListener), icon = R.drawable.ic_headphones))
         }
     }
 
@@ -290,7 +290,7 @@ class NotiListener : NotificationListenerService() {
 
     /** 앨범아트의 대표색을 밝게 만들어 파형 색으로 사용 */
     private fun accentOf(bmp: Bitmap?): Int {
-        if (bmp == null || bmp.isRecycled) return Color.WHITE
+        if (bmp == null || bmp.isRecycled) return PixelStyle.accent(this)
         return try {
             val small = Bitmap.createScaledBitmap(bmp.copy(Bitmap.Config.ARGB_8888, false), 8, 8, true)
             var r = 0; var g = 0; var b = 0; var n = 0
@@ -301,7 +301,7 @@ class NotiListener : NotificationListenerService() {
                 if (hsv[1] < 0.2f) continue          // 회색·흰색·검은색은 건너뜀
                 r += Color.red(px); g += Color.green(px); b += Color.blue(px); n++
             }
-            if (n == 0) return Color.WHITE
+            if (n == 0) return PixelStyle.accent(this)
             val hsv = FloatArray(3)
             Color.colorToHSV(Color.rgb(r / n, g / n, b / n), hsv)
             hsv[1] = hsv[1].coerceIn(0.45f, 0.85f)
@@ -317,6 +317,7 @@ class NotiListener : NotificationListenerService() {
             isl.ringPad = (Prefs.ringPadDp(this) * resources.displayMetrics.density).toInt()
             isl.idlePill = Prefs.enabled(this) && Prefs.idlePill(this)
             isl.glow = Prefs.glow(this)
+            isl.pillIdle = Prefs.pillIdle(this)
         }
     }
 

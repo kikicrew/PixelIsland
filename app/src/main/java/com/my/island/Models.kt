@@ -28,6 +28,7 @@ data class EventInfo(
     val color: Int = Color.WHITE,   // 오른쪽 글자·테두리 색
     val kind: Int = TEXT,           // TEXT / BATTERY(배터리 그림이 차오름) / UNLOCK(자물쇠가 열림)
     val level: Int = -1,            // BATTERY일 때 %
+    val icon: Int = 0,              // 왼쪽 아이콘 (drawable 리소스, 0이면 없음)
 ) {
     companion object {
         const val TEXT = 0

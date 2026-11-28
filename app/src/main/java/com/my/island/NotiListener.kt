@@ -314,7 +314,8 @@ class NotiListener : NotificationListenerService() {
     fun applySettings() {
         val isl = ensureIsland() ?: return
         isl.post {
-            isl.ringPad = (Prefs.ringPadDp(this) * resources.displayMetrics.density).toInt()
+            val d = resources.displayMetrics.density
+            isl.ringPad = (Prefs.ringPadDp(this) * d).toInt()
             isl.idlePill = Prefs.enabled(this) && Prefs.idlePill(this)
             isl.glow = Prefs.glow(this)
             isl.musicText = Prefs.musicText(this)
@@ -323,7 +324,6 @@ class NotiListener : NotificationListenerService() {
             isl.cardDrop = (Prefs.cardDropDp(this) * d).toInt()
             isl.leftPct = Prefs.leftPct(this) / 100f
             isl.rightPct = Prefs.rightPct(this) / 100f
-            val d = resources.displayMetrics.density
             isl.customW = (Prefs.idleWdp(this) * d).toInt()
             isl.customH = (Prefs.idleHdp(this) * d).toInt()
         }

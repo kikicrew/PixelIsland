@@ -22,6 +22,12 @@ class MainActivity : Activity() {
 
     private lateinit var status: TextView
 
+    // full 버전에만 알림 리스너가 들어 있음
+    private val listenerName get() = "$packageName.NotiListener"
+    private val hasListener: Boolean by lazy {
+        try { Class.forName("com.my.island.NotiListener"); true } catch (_: Exception) { false }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -54,8 +60,8 @@ class MainActivity : Activity() {
         button("① 다른 앱 위에 표시 허용") {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         }
-        button("② 알림 접근 허용 (음악·알림 표시용)") {
-            val cn = ComponentName(this, NotiListener::class.java).flattenToString()
+        if (hasListener) button("② 알림 접근 허용 (음악·알림 표시용)") {
+            val cn = ComponentName(packageName, listenerName).flattenToString()
             try {
                 startActivity(
                     Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
@@ -65,7 +71,7 @@ class MainActivity : Activity() {
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             }
         }
-        button("②-1 알림 접근이 회색이면: 앱 정보 → ⋮ → 제한된 설정 허용") {
+        if (hasListener) button("②-1 알림 접근이 회색이면: 앱 정보 → ⋮ → 제한된 설정 허용") {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         }
         button("③ 배터리 제한 없음") {
@@ -146,11 +152,12 @@ class MainActivity : Activity() {
     private fun refresh() {
         val overlay = Settings.canDrawOverlays(this)
         val nm = getSystemService(NotificationManager::class.java)
-        val listener = nm.isNotificationListenerAccessGranted(ComponentName(this, NotiListener::class.java))
+        val listener = hasListener &&
+            nm.isNotificationListenerAccessGranted(ComponentName(packageName, listenerName))
         val battery = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
         fun mark(b: Boolean) = if (b) "✅" else "❌"
         status.text = "${mark(overlay)} 다른 앱 위에 표시\n" +
-            "${mark(listener)} 알림 접근\n" +
+            (if (hasListener) "${mark(listener)} 알림 접근\n" else "ℹ️ 라이트 버전 (음악·알림 자동 감지 없음)\n") +
             "${mark(battery)} 배터리 제한 없음\n" +
             "${mark(IslandService.running)} 섬 실행 중"
     }

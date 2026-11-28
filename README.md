@@ -3,6 +3,10 @@
 Pixel 카메라 구멍 주변에 아이폰 다이나믹 아일랜드 같은 섬을 띄우는 개인용 앱입니다.
 최소 Android 11, Pixel(Android 14~16)을 기준으로 만들었습니다.
 
+## 어떤 APK를 받나요?
+- **PixelIsland-lite.apk**: 폰 브라우저로 받아서 바로 설치할 수 있어요. 음악·알림 자동 감지가 빠지고, 내 앱 연결(Island.kt)과 테스트 기능은 그대로 있어요.
+- **PixelIsland-full.apk**: 음악·알림 자동 감지가 들어 있어요. 알림 접근 권한 때문에 브라우저로 받으면 Play 프로텍트가 설치를 막으니, PC에서 `adb install PixelIsland-full.apk`로 설치하세요.
+
 ## 폰만으로 APK 받기 (GitHub Actions)
 1. github.com 로그인 → 오른쪽 위 + → New repository → 이름 `PixelIsland`, **Private** 선택 → Create
 2. 저장소에서 **Add file → Upload files** → `PixelIsland.zip`을 올리고 Commit

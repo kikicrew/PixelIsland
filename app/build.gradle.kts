@@ -25,6 +25,14 @@ android {
         }
     }
 
+    // lite: 알림 접근 없음 → 브라우저로 받아도 Play 프로텍트에 막히지 않음
+    // full: 음악·알림 자동 감지 포함 (PC에서 ADB로 설치 권장)
+    flavorDimensions += "kind"
+    productFlavors {
+        create("lite") { dimension = "kind"; versionNameSuffix = "-lite" }
+        create("full") { dimension = "kind" }
+    }
+
     buildTypes {
         release { isMinifyEnabled = false }
     }

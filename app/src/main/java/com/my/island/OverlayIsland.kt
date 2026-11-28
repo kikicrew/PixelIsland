@@ -26,6 +26,7 @@ import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.view.animation.LinearInterpolator
+import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -172,6 +173,15 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private var winX = 0
     private var winW = 0
 
+    // ---------- 누르는 느낌 ----------
+    private var pressed = false
+    private var pressAnim: ValueAnimator? = null
+    private val pressMargin = dpi(8)               // 커질 때 잘리지 않도록 창에 두는 여유
+    /** 길게 누르고 있으면 섬이 조금씩 커지며 '곧 펼쳐짐'을 알려줌 */
+    private val holdGrow = Runnable {
+        if (pressed && shape == Shape.COMPACT) animatePress(1.06f, 300L) { f -> easeInOut(f) }
+    }
+
     private val ticker = object : Runnable {
         override fun run() {
             if (shape == Shape.MEDIA) {
@@ -184,6 +194,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private val gestures = GestureDetector(ctx, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent): Boolean = true
         override fun onSingleTapUp(e: MotionEvent): Boolean {
+            if (shape != Shape.IDLE) performHapticFeedback(HapticFeedbackConstants.CONFIRM)
             when (shape) {
                 Shape.ALERT -> { alertInfo?.onTap?.invoke(); dismissAlert() }
                 Shape.COMPACT -> openPendingIntent(media?.open)
@@ -195,6 +206,9 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         override fun onLongPress(e: MotionEvent) {
             if (shape == Shape.COMPACT) {
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                pressed = false
+                removeCallbacks(holdGrow)
+                releasePress()
                 mediaOpen = true
                 refresh()
             }
@@ -393,7 +407,8 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         card.alpha = if (s == Shape.IDLE && !idlePill) 0f else 1f
         cWave.playing = media?.playing == true && s == Shape.COMPACT
         mWave.playing = media?.playing == true && s == Shape.MEDIA
-        setWindow(size.w.roundToInt(), size.h.roundToInt(), touchable = s != Shape.IDLE, watchOutside = s == Shape.MEDIA)
+        val m = if (s == Shape.IDLE) 0 else pressMargin
+        setWindow(size.w.roundToInt() + m * 2, size.h.roundToInt() + m, touchable = s != Shape.IDLE, watchOutside = s == Shape.MEDIA)
     }
 
     private fun setWindow(w: Int, h: Int, touchable: Boolean, watchOutside: Boolean = false) {
@@ -554,6 +569,16 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
             b.setColorFilter(Color.WHITE)
             b.scaleType = ImageView.ScaleType.FIT_CENTER
             b.setPadding(dpi(6), dpi(6), dpi(6), dpi(6))
+            b.setOnTouchListener { v, e ->
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN ->
+                        v.animate().scaleX(0.8f).scaleY(0.8f).setDuration(90).setInterpolator(null).start()
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                        v.animate().scaleX(1f).scaleY(1f).setDuration(320)
+                            .setInterpolator(OvershootInterpolator(3f)).start()
+                }
+                false
+            }
             b.setOnClickListener {
                 performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 media?.controller?.transportControls?.let(action)
@@ -623,6 +648,50 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         if (pi != null) pendingIntentSender?.invoke(pi)
     }
 
+    // ======================= 누르는 느낌 =======================
+
+    private fun pressDown() {
+        pressed = true
+        removeCallbacks(holdGrow)
+        animatePress(0.94f, 110L) { f -> 1f - (1f - f) * (1f - f) * (1f - f) }   // 빠르게 눌림
+        if (shape == Shape.COMPACT) postDelayed(holdGrow, 220)
+    }
+
+    private fun releasePress() {
+        pressed = false
+        removeCallbacks(holdGrow)
+        animatePress(1f, 560L) { f -> springPop(f * 0.56f) }                       // 통통 튀며 복귀
+    }
+
+    private fun animatePress(target: Float, ms: Long, curve: (Float) -> Float) {
+        pressAnim?.cancel()
+        val from = card.scaleX
+        pressAnim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = ms
+            interpolator = LinearInterpolator()
+            addUpdateListener {
+                val k = curve(it.animatedValue as Float)
+                val sc = from + (target - from) * k
+                card.pivotX = card.width / 2f
+                card.pivotY = 0f                        // 위쪽(카메라)에 붙은 채로 줄었다 커짐
+                card.scaleX = sc
+                card.scaleY = sc
+            }
+            start()
+        }
+    }
+
+    private fun easeInOut(f: Float) = if (f < 0.5f) 2 * f * f else 1 - (-2 * f + 2) * (-2 * f + 2) / 2
+
+    /** 누름에서 복귀할 때: 더 탄력 있는 스프링 (감쇠비 0.5) */
+    private fun springPop(t: Float): Float {
+        val zeta = 0.5
+        val omega = 2 * Math.PI / 0.36
+        val wd = omega * sqrt(1 - zeta * zeta)
+        val e = exp(-zeta * omega * t)
+        return (1 - e * (cos(wd * t) + zeta * omega / wd * sin(wd * t))).toFloat()
+    }
+
     // ======================= 움직임 곡선 =======================
 
     /** 살짝 튕기는 스프링 (감쇠비 0.72, 반응 0.42초) */
@@ -646,6 +715,13 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         if (ev.actionMasked == MotionEvent.ACTION_OUTSIDE) {
             if (shape == Shape.MEDIA) { mediaOpen = false; refresh() }
             return true
+        }
+        // 버튼이 있는 펼친 음악 화면은 버튼마다 따로 반응하므로 섬 전체는 누르지 않음
+        if (shape == Shape.COMPACT || shape == Shape.ALERT) {
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> pressDown()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (pressed) releasePress()
+            }
         }
         return super.dispatchTouchEvent(ev)
     }

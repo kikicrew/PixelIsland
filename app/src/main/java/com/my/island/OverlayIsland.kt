@@ -124,6 +124,10 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private val slack = dpi(12)
     private val pressMargin = dpi(8)
     private var screenW = ctx.resources.displayMetrics.widthPixels
+    /** 상태바 높이(px). 이 안의 터치는 상태바 창이 먼저 가져가서 섬에 오지 않음 */
+    private var statusH = 0
+    /** 상태바 아래로 내려오는 투명 터치 영역 높이 */
+    private val touchReach = dpi(24)
     private var hole = Rect(screenW / 2 - dpi(12), dpi(10), screenW / 2 + dpi(12), dpi(34))
     /** 카메라를 감싸는 원 크기 */
     private fun camW() = hole.width() + ringPad * 2
@@ -670,7 +674,9 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         cWave.playing = m != null && m.playing && s == Shape.COMPACT && primary() is MediaState
         mWave.playing = m != null && m.playing && s == Shape.EXPANDED
         val margin = if (s == Shape.IDLE) 0 else pressMargin
-        setWindow(size.w.roundToInt() + margin * 2, (size.h + size.top).roundToInt() + margin, extra = kotlin.math.abs(size.off).roundToInt(),
+        // 작은 섬은 통째로 상태바 안에 있어 눌리지 않음 → 창을 상태바 아래까지 투명하게 늘려 그 부분으로 누르고 끌어내림
+        val reach = if (s == Shape.COMPACT || s == Shape.EVENT) statusH - windowTop() + touchReach else 0
+        setWindow(size.w.roundToInt() + margin * 2, max((size.h + size.top).roundToInt() + margin, reach), extra = kotlin.math.abs(size.off).roundToInt(),
             touchable = s != Shape.IDLE, watchOutside = s == Shape.EXPANDED || (s == Shape.ALERT && alertLong))
         updateBubble()
     }
@@ -783,6 +789,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private fun readCutout() {
         val metrics = wm.currentWindowMetrics
         screenW = metrics.bounds.width()
+        statusH = try { metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top } catch (_: Exception) { 0 }
         val cut = metrics.windowInsets.displayCutout?.boundingRectTop
         hole = if (cut != null && !cut.isEmpty) Rect(cut)
         else Rect(screenW / 2 - dpi(12), dpi(10), screenW / 2 + dpi(12), dpi(34))

@@ -318,6 +318,8 @@ class NotiListener : NotificationListenerService() {
             isl.idlePill = Prefs.enabled(this) && Prefs.idlePill(this)
             isl.glow = Prefs.glow(this)
             isl.musicText = Prefs.musicText(this)
+            isl.leftPct = Prefs.leftPct(this) / 100f
+            isl.rightPct = Prefs.rightPct(this) / 100f
             val d = resources.displayMetrics.density
             isl.customW = (Prefs.idleWdp(this) * d).toInt()
             isl.customH = (Prefs.idleHdp(this) * d).toInt()

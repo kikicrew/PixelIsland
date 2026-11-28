@@ -178,6 +178,34 @@ class MainActivity : Activity() {
         }
         sizeSlider("평소 섬 가로", 160, { Prefs.idleWdp(this) }, { Prefs.setIdleWdp(this, it) })
         sizeSlider("평소 섬 세로", 60, { Prefs.idleHdp(this) }, { Prefs.setIdleHdp(this, it) })
+        // 음악 섬이 상태바 시계·아이콘을 가리지 않게 좌우 최대 길이 조절 (화면 폭 %)
+        fun pctSlider(title: String, min: Int, maxV: Int, get: () -> Int, set: (Int) -> Unit) {
+            val label = TextView(this).apply { textSize = 15f; setPadding(0, pad / 2, 0, 0) }
+            fun show(v: Int) { label.text = "$title: 화면의 $v%" }
+            show(get())
+            root.addView(label)
+            root.addView(android.widget.SeekBar(this).apply {
+                max = maxV - min
+                progress = get() - min
+                setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(sb: android.widget.SeekBar?, v: Int, fromUser: Boolean) {
+                        show(v + min)
+                        set(v + min)
+                        NotiListener.instance?.applySettings()
+                    }
+                    override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
+                    override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
+                })
+            })
+        }
+        pctSlider("음악 섬 왼쪽 최대 길이", 12, 48, { Prefs.leftPct(this) }, { Prefs.setLeftPct(this, it) })
+        pctSlider("음악 섬 오른쪽 최대 길이", 8, 48, { Prefs.rightPct(this) }, { Prefs.setRightPct(this, it) })
+        root.addView(TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.DKGRAY)
+            text = "카메라 중심에서 잰 길이예요. 오른쪽 상태바 아이콘이나 왼쪽 시계를 가리면 줄이세요."
+        })
+
         button("섬 크기를 카메라에 맞춤으로 되돌리기") {
             Prefs.setIdleWdp(this, 0)
             Prefs.setIdleHdp(this, 0)

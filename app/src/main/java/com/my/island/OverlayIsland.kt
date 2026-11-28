@@ -72,6 +72,12 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
             if (!animating) settle(shape)
         }
 
+    /** 음악 섬이 카메라 중심에서 왼쪽·오른쪽으로 늘어날 수 있는 최대 길이 (화면 폭 비율) */
+    var leftPct = 0.33f
+        set(v) { if (field == v) return; field = v; if (!animating) refresh() }
+    var rightPct = 0.19f
+        set(v) { if (field == v) return; field = v; if (!animating) refresh() }
+
     /** 음악 재생 중 작은 섬에 노래 제목·가수 표시 */
     var musicText = true
         set(v) {
@@ -121,20 +127,32 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private fun idleH() = if (customH > 0) max(customH, dpi(8)) else camH()
     private fun baseCompactW() = min(screenW - dpi(24), max(camW() + dpi(46) * 2, idleW() + dpi(40)))
 
-    /** 작은 섬 너비. 음악이면 노래 제목·가수가 들어갈 만큼 (화면 폭 안에서) 늘어남 */
-    private fun compactW(): Int {
-        val base = baseCompactW()
-        val p = primary() as? MediaState ?: return base
-        if (!musicText) return base
+    /**
+     * 작은 섬이 카메라 중심에서 왼쪽·오른쪽으로 늘어나는 길이(px).
+     * 음악이면 제목이 들어갈 만큼 늘어나되, 상태바 시계·아이콘을 가리지 않도록
+     * 왼쪽·오른쪽 최대 길이(화면 폭 %) 안에서만 늘어남. 그래서 좌우 길이가 다를 수 있음.
+     */
+    private fun compactSides(): Pair<Int, Int> {
+        val base = baseCompactW() / 2
+        val p = primary() as? MediaState
+        if (p == null || !musicText) return base to base
+        val half = camW() / 2
         val lead = max(dpi(14), idleH() - dpi(8))
         val titleW = cTitle.paint.measureText(p.title).roundToInt()
-        val artistW = if (p.artist.isEmpty()) 0 else cArtist.paint.measureText(p.artist).roundToInt()
-        val left = dpi(4) + ringPad + lead + dpi(8) + titleW + dpi(10)
-        val right = dpi(10) + artistW + dpi(8) + dpi(22) + dpi(10) + ringPad
-        val want = camW() + max(left, right) * 2
-        return min(screenW - dpi(24), max(base, want))
+        val artistW = if (p.artist.isEmpty()) 0 else cArtist.paint.measureText(p.artist).roundToInt() + dpi(8)
+        val wantL = half + dpi(10) + titleW + dpi(8) + lead + dpi(4) + ringPad
+        val waveR = half + dpi(10) + dpi(22) + dpi(10) + ringPad
+        val wantR = waveR + artistW
+        val maxL = min((screenW * leftPct).roundToInt(), hole.centerX() - dpi(6))
+        val maxR = min((screenW * rightPct).roundToInt(), screenW - hole.centerX() - dpi(6))
+        val l = min(max(wantL, base), maxL)
+        val r = min(max(wantR, waveR), max(maxR, waveR))
+        return l to r
     }
-    private fun eventW() = min(screenW - dpi(24), max(camW() + dpi(84) * 2, idleW() + dpi(80)))
+    private fun compactW(): Int = compactSides().let { it.first + it.second }
+    /** 카메라 중심 기준 섬 중심의 좌우 치우침 (음수 = 왼쪽) */
+    private fun compactOff(): Int = compactSides().let { (it.second - it.first) / 2 }
+    private fun eventW() = min(screenW - dpi(24), max(camW() + dpi(72) * 2, idleW() + dpi(70)))
     private fun expW() = min(screenW - dpi(20), dpi(440))
     /** 섬은 항상 카메라 중심에 맞춰 위아래로 놓임 */
     private fun windowTop() = max(0, hole.centerY() - idleH() / 2)
@@ -233,6 +251,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private var curW = 0f
     private var curH = 0f
     private var curR = 0f
+    private var curOff = 0f                       // 섬 중심이 카메라 중심에서 좌우로 치우친 정도
     private var winX = 0
 
     private val ticker = object : Runnable {
@@ -487,7 +506,9 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
             sizeFor(shape).h.roundToInt() != curH.roundToInt()
         ) {
             transition(shape, force = true)          // 내용 길이가 바뀌면 크기만 다시 맞춤
-        } else if (!animating && shape == Shape.COMPACT && compactW() != curW.roundToInt()) {
+        } else if (!animating && shape == Shape.COMPACT &&
+            (kotlin.math.abs(compactW() - curW) > 1f || kotlin.math.abs(compactOff() - curOff) > 1f)
+        ) {
             transition(shape, force = true)          // 곡이 바뀌어 제목 길이가 달라지면 너비를 부드럽게 맞춤
         }
         updateBubble()
@@ -501,11 +522,11 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         Shape.EXPANDED -> if (primary() is MediaState) mediaView else actView
     }
 
-    private data class Size(val w: Float, val h: Float, val r: Float)
+    private data class Size(val w: Float, val h: Float, val r: Float, val off: Float = 0f)
 
     private fun sizeFor(s: Shape): Size = when (s) {
         Shape.IDLE -> Size(idleW().toFloat(), idleH().toFloat(), idleH() / 2f)
-        Shape.COMPACT -> Size(compactW().toFloat(), idleH().toFloat(), idleH() / 2f)
+        Shape.COMPACT -> Size(compactW().toFloat(), idleH().toFloat(), idleH() / 2f, compactOff().toFloat())
         Shape.EVENT -> Size(eventWidth().toFloat(), idleH().toFloat(), idleH() / 2f)
         Shape.ALERT -> Size(expW().toFloat(), max(measure(alertView), idleH() * 2).toFloat(), dp(28f))
         Shape.EXPANDED -> {
@@ -540,11 +561,13 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         }
         keyline(accent)
         val fw = curW
+        val fo = curOff
         val fh = curH
         val fr = curR
         shape = to
 
-        setWindow(max(fw, target.w).roundToInt() + slack * 2, max(fh, target.h).roundToInt() + slack, touchable = true)
+        setWindow(max(fw, target.w).roundToInt() + slack * 2, max(fh, target.h).roundToInt() + slack, touchable = true,
+            extra = max(kotlin.math.abs(fo), kotlin.math.abs(target.off)).roundToInt())
         if (incoming != null) {
             incoming.pivotX = (incoming.layoutParams?.width ?: 0) / 2f
             incoming.pivotY = 0f
@@ -564,6 +587,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
                 val kw = if (growing) spring(t, 0.76, 0.40) else damped(t, 0.30)
                 val kh = if (growing) spring(t, 0.68, 0.48) else damped(t, 0.36)
                 curW = fw + (target.w - fw) * kw
+                curOff = fo + (target.off - fo) * kw
                 curH = fh + (target.h - fh) * kh
                 curR = fr + (target.r - fr) * kh.coerceIn(0f, 1f)
                 setCard()
@@ -615,7 +639,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     /** 애니메이션이 끝난 뒤: 창을 딱 맞는 크기로 줄이고 정리 */
     private fun settle(s: Shape) {
         val size = sizeFor(s)
-        curW = size.w; curH = size.h; curR = size.r
+        curW = size.w; curH = size.h; curR = size.r; curOff = size.off
         val on = contentFor(s)
         for (v in allViews) {
             v.alpha = if (v === on) 1f else 0f
@@ -630,13 +654,13 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         cWave.playing = m != null && m.playing && s == Shape.COMPACT && primary() is MediaState
         mWave.playing = m != null && m.playing && s == Shape.EXPANDED
         val margin = if (s == Shape.IDLE) 0 else pressMargin
-        setWindow(size.w.roundToInt() + margin * 2, size.h.roundToInt() + margin,
+        setWindow(size.w.roundToInt() + margin * 2, size.h.roundToInt() + margin, extra = kotlin.math.abs(size.off).roundToInt(),
             touchable = s != Shape.IDLE, watchOutside = s == Shape.EXPANDED || (s == Shape.ALERT && alertLong))
         updateBubble()
     }
 
-    private fun setWindow(w: Int, h: Int, touchable: Boolean, watchOutside: Boolean = false) {
-        val winW = min(screenW, w)
+    private fun setWindow(w: Int, h: Int, extra: Int = 0, touchable: Boolean, watchOutside: Boolean = false) {
+        val winW = min(screenW, w + extra * 2)
         winX = (hole.centerX() - winW / 2).coerceIn(0, max(0, screenW - winW))
         params.x = winX
         params.y = windowTop()
@@ -659,7 +683,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         val wi = max(1, curW.roundToInt())
         lp.width = wi
         lp.height = max(1, curH.roundToInt())
-        lp.leftMargin = hole.centerX() - winX - wi / 2
+        lp.leftMargin = hole.centerX() + curOff.roundToInt() - winX - wi / 2
         lp.topMargin = 0
         card.layoutParams = lp
         bg.cornerRadius = max(0f, min(curR, curH / 2f))
@@ -999,12 +1023,12 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
                 cWave.visibility = View.VISIBLE
                 cText.visibility = View.GONE
                 // 제목·가수가 들어갈 자리 계산 (카메라 양쪽)
-                val w = compactW()
-                compactView.layoutParams = (compactView.layoutParams as FrameLayout.LayoutParams).apply { width = w }
-                val side = (w - camW()) / 2
+                val (l, r) = compactSides()
+                compactView.layoutParams = (compactView.layoutParams as FrameLayout.LayoutParams).apply { width = l + r }
+                val half = camW() / 2
                 val lead = max(dpi(14), idleH() - dpi(8))
-                val titleMax = side - (dpi(4) + ringPad) - lead - dpi(8) - dpi(10)
-                val artistMax = side - dpi(10) - dpi(8) - dpi(22) - (dpi(10) + ringPad)
+                val titleMax = l - half - dpi(10) - dpi(8) - lead - (dpi(4) + ringPad)
+                val artistMax = r - half - dpi(10) - dpi(8) - dpi(22) - (dpi(10) + ringPad)
                 if (cTitle.text.toString() != p.title) cTitle.text = p.title
                 cTitle.maxWidth = max(0, titleMax)
                 cTitle.visibility = if (musicText && titleMax >= dpi(24)) View.VISIBLE else View.GONE
@@ -1012,7 +1036,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
                 cArtist.text = p.artist
                 cArtist.setTextColor(withAlpha(p.accent, 0xDD))
                 cArtist.maxWidth = max(0, artistMax)
-                cArtist.visibility = if (musicText && p.artist.isNotEmpty() && artistMax >= dpi(24)) View.VISIBLE else View.GONE
+                cArtist.visibility = if (musicText && p.artist.isNotEmpty() && artistMax >= dpi(40)) View.VISIBLE else View.GONE
                 cWave.color = p.accent
                 cWave.playing = p.playing && shape == Shape.COMPACT
             }
@@ -1197,7 +1221,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
             img.layoutParams = FrameLayout.LayoutParams(size - pad * 2, size - pad * 2).apply { gravity = Gravity.CENTER }
             bp.width = size
             bp.height = size
-            bp.x = hole.centerX() + compactW() / 2 + dpi(6)
+            bp.x = hole.centerX() + compactSides().second + dpi(6)
             bp.y = windowTop()
             setTouchable(shown)
         }

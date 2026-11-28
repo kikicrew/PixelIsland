@@ -67,6 +67,12 @@ object Prefs {
     fun musicText(ctx: Context) = sp(ctx).getBoolean("musicText", true)
     fun setMusicText(ctx: Context, on: Boolean) = sp(ctx).edit().putBoolean("musicText", on).apply()
 
+    /** 음악 섬이 카메라 중심에서 왼쪽·오른쪽으로 늘어날 최대 길이 (화면 폭 %) */
+    fun leftPct(ctx: Context) = sp(ctx).getInt("leftPct", 33)
+    fun setLeftPct(ctx: Context, v: Int) = sp(ctx).edit().putInt("leftPct", v).apply()
+    fun rightPct(ctx: Context) = sp(ctx).getInt("rightPct", 19)
+    fun setRightPct(ctx: Context, v: Int) = sp(ctx).edit().putInt("rightPct", v).apply()
+
     fun durationMs(ctx: Context) = sp(ctx).getLong("duration", 4000L)
     fun setDurationMs(ctx: Context, ms: Long) = sp(ctx).edit().putLong("duration", ms).apply()
 }

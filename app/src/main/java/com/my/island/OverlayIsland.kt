@@ -160,7 +160,8 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private var openKey: String? = null
     private var pop: Any? = null                  // 지금 보이는 IslandInfo 또는 EventInfo
     private val queue = ArrayDeque<Pair<Any, Long>>()
-    private val popTimeout = Runnable { pop = null; refresh() }
+    private val popTimeout = Runnable { pop = null; resetAlertLong(); refresh() }
+    private var alertLong = false                 // 알림을 길게 눌러 전체 내용 보는 중
 
     private var hiddenFullscreen = false
     private var landscape = false
@@ -184,7 +185,8 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private var pressed = false
     private var pressAnim: ValueAnimator? = null
     private val holdGrow = Runnable {
-        if (pressed && shape == Shape.COMPACT) animatePress(1.06f, 300L) { f -> easeInOut(f) }
+        if (pressed && (shape == Shape.COMPACT || (shape == Shape.ALERT && !alertLong)))
+            animatePress(1.06f, 300L) { f -> easeInOut(f) }
     }
 
     // 떨어진 작은 원 (두 번째 진행 중인 것)
@@ -204,6 +206,14 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
             return true
         }
         override fun onLongPress(e: MotionEvent) {
+            if (shape == Shape.ALERT && !alertLong) {
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                pressed = false
+                removeCallbacks(holdGrow)
+                releasePress()
+                expandAlert()
+                return
+            }
             if (shape == Shape.COMPACT) {
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 pressed = false
@@ -331,6 +341,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private fun nextPop() {
         val n = queue.removeFirstOrNull() ?: return
         val sameKind = (pop is IslandInfo && n.first is IslandInfo)
+        resetAlertLong()
         pop = n.first
         when (val x = n.first) {
             is IslandInfo -> bindAlert(x)
@@ -344,7 +355,22 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private fun dismissPop() {
         removeCallbacks(popTimeout)
         pop = null
+        resetAlertLong()
         refresh()
+    }
+
+    private fun resetAlertLong() {
+        alertLong = false
+        aBody.maxLines = 2
+    }
+
+    /** 알림 길게 누르기: 자동으로 닫히지 않고 전체 내용(최대 8줄)을 보여줌 */
+    private fun expandAlert() {
+        if (alertLong) return
+        alertLong = true
+        removeCallbacks(popTimeout)
+        aBody.maxLines = 8
+        transition(Shape.ALERT, force = true)
     }
 
     private fun refresh() {
@@ -488,7 +514,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         mWave.playing = m != null && m.playing && s == Shape.EXPANDED
         val margin = if (s == Shape.IDLE) 0 else pressMargin
         setWindow(size.w.roundToInt() + margin * 2, size.h.roundToInt() + margin,
-            touchable = s != Shape.IDLE, watchOutside = s == Shape.EXPANDED)
+            touchable = s != Shape.IDLE, watchOutside = s == Shape.EXPANDED || (s == Shape.ALERT && alertLong))
         updateBubble()
     }
 
@@ -989,7 +1015,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         pressed = true
         removeCallbacks(holdGrow)
         animatePress(0.94f, 110L) { f -> 1f - (1f - f) * (1f - f) * (1f - f) }
-        if (shape == Shape.COMPACT) postDelayed(holdGrow, 220)
+        if (shape == Shape.COMPACT || shape == Shape.ALERT) postDelayed(holdGrow, 220)
     }
 
     private fun releasePress() {
@@ -1041,6 +1067,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_OUTSIDE) {
             if (shape == Shape.EXPANDED) { openKey = null; refresh() }
+            if (shape == Shape.ALERT && alertLong) dismissPop()
             return true
         }
         if (shape == Shape.COMPACT || shape == Shape.ALERT || shape == Shape.EVENT) {

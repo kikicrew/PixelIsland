@@ -371,11 +371,24 @@ class NotiListener : NotificationListenerService() {
         if (n.extras?.containsKey(Notification.EXTRA_MEDIA_SESSION) == true) return
         if (n.category == Notification.CATEGORY_TRANSPORT) return
 
+        // 화면이 꺼져 있으면 띄우지 않음 (켰을 때 지난 알림이 몰려 나오지 않게)
+        if (!getSystemService(android.os.PowerManager::class.java).isInteractive) return
+        // 방해 금지 모드에서 막힌 알림, 무음(조용히) 알림은 섬에 띄우지 않음
+        val rank = NotificationListenerService.Ranking()
+        if (currentRanking?.getRanking(sbn.key, rank) == true) {
+            if (!rank.matchesInterruptionFilter()) return
+            if (Prefs.skipQuiet(this) && rank.importance < android.app.NotificationManager.IMPORTANCE_DEFAULT) return
+        }
+
         val ex = n.extras
-        val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: appLabel(pkg)
-        val text = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: ex.getCharSequence(Notification.EXTRA_TEXT))
-            ?.toString() ?: ""
+        val msg = lastMessage(ex)                       // 카톡 같은 대화형 알림은 보낸 사람 + 마지막 메시지
+        val convo = ex.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()
+        val title = msg?.first ?: ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: appLabel(pkg)
+        val text = msg?.second
+            ?: (ex.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString()
+            ?: ""
         if (title.isBlank() && text.isBlank()) return
+        val sub = if (!convo.isNullOrBlank() && convo != title) convo else appLabel(pkg)
 
         val sig = "$title|$text"
         if (lastShown[sbn.key] == sig) return
@@ -384,7 +397,21 @@ class NotiListener : NotificationListenerService() {
 
         val icon = n.getLargeIcon()?.loadDrawable(this) ?: appIcon(pkg)
         val pi = n.contentIntent
-        show(IslandInfo(sbn.key, icon, title, text, trailing = appLabel(pkg), onTap = pi?.let { p -> { open(p) } }))
+        show(IslandInfo(sbn.key, icon, title, text, trailing = sub, onTap = pi?.let { p -> { open(p) } }))
+    }
+
+    /** MessagingStyle 알림에서 (보낸 사람, 마지막 메시지) */
+    @Suppress("DEPRECATION")
+    private fun lastMessage(ex: android.os.Bundle): Pair<String?, String>? {
+        val arr = try { ex.getParcelableArray(Notification.EXTRA_MESSAGES) } catch (_: Exception) { null }
+        val last = arr?.lastOrNull() as? android.os.Bundle ?: return null
+        val text = last.getCharSequence("text")?.toString() ?: return null
+        val person = try {
+            if (Build.VERSION.SDK_INT >= 33) last.getParcelable("sender_person", android.app.Person::class.java)
+            else last.getParcelable<android.app.Person>("sender_person")
+        } catch (_: Exception) { null }
+        val sender = person?.name?.toString() ?: last.getCharSequence("sender")?.toString()
+        return sender to text
     }
 
     fun show(info: IslandInfo) {

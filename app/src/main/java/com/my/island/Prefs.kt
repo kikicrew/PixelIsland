@@ -32,6 +32,10 @@ object Prefs {
     fun events(ctx: Context) = sp(ctx).getBoolean("events", true)
     fun setEvents(ctx: Context, on: Boolean) = sp(ctx).edit().putBoolean("events", on).apply()
 
+    /** 조용히(무음) 오는 알림은 섬에 띄우지 않기 */
+    fun skipQuiet(ctx: Context) = sp(ctx).getBoolean("skipQuiet", true)
+    fun setSkipQuiet(ctx: Context, on: Boolean) = sp(ctx).edit().putBoolean("skipQuiet", on).apply()
+
     fun durationMs(ctx: Context) = sp(ctx).getLong("duration", 4000L)
     fun setDurationMs(ctx: Context, ms: Long) = sp(ctx).edit().putLong("duration", ms).apply()
 }

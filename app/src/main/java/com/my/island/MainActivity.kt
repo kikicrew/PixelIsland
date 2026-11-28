@@ -123,6 +123,31 @@ class MainActivity : Activity() {
             }
         })
 
+        root.addView(Switch(this).apply {
+            text = "조용히 오는 알림은 띄우지 않기"
+            textSize = 16f
+            isChecked = Prefs.skipQuiet(this@MainActivity)
+            setPadding(0, pad / 2, 0, pad / 2)
+            setOnCheckedChangeListener { _, on -> Prefs.setSkipQuiet(this@MainActivity, on) }
+        })
+
+        val durLabel = TextView(this).apply { textSize = 15f; setPadding(0, pad / 2, 0, 0) }
+        fun showDur(sec: Int) { durLabel.text = "알림 표시 시간: ${sec}초" }
+        showDur((Prefs.durationMs(this) / 1000).toInt())
+        root.addView(durLabel)
+        root.addView(android.widget.SeekBar(this).apply {
+            max = 8                                           // 2~10초
+            progress = ((Prefs.durationMs(this@MainActivity) / 1000).toInt() - 2).coerceIn(0, 8)
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: android.widget.SeekBar?, v: Int, fromUser: Boolean) {
+                    showDur(v + 2)
+                    Prefs.setDurationMs(this@MainActivity, (v + 2) * 1000L)
+                }
+                override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
+                override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
+            })
+        })
+
         val padLabel = TextView(this).apply { textSize = 15f; setPadding(0, pad / 2, 0, 0) }
         fun showPad(v: Int) { padLabel.text = "카메라 주변 여백: ${v}dp (0 = 카메라 크기 그대로)" }
         showPad(Prefs.ringPadDp(this))
@@ -224,6 +249,10 @@ class MainActivity : Activity() {
 
     private fun refresh() {
         val listener = NotiListener.isGranted(this)
+        // 권한은 있는데 서비스가 끊겨 있으면 다시 연결 요청
+        if (listener && NotiListener.instance == null) {
+            android.service.notification.NotificationListenerService.requestRebind(ComponentName(this, NotiListener::class.java))
+        }
         val overlay = Settings.canDrawOverlays(this)
         fun mark(b: Boolean) = if (b) "✅" else "❌"
         NotiListener.instance?.applySettings()

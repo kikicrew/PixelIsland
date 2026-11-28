@@ -124,6 +124,18 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private val eventView = LinearLayout(ctx)
     private val eLabel = TextView(ctx)
     private val eValue = TextView(ctx)
+    private val eLock = LockView(ctx)
+    private val eBattery = BatteryView(ctx)
+
+    // 색 효과: 테두리(keyline)와 펼친 카드 뒤 은은한 색
+    /** 테두리·배경 빛 효과 켜기 */
+    var glow = true
+    private val tintBg = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT))
+    private val tint = View(ctx)
+    private var alertAccent = Color.WHITE
+
+    // 좌우로 밀거나 작은 원을 눌러 앞으로 가져온 항목
+    private var preferKey: String? = null
 
     // 알림 카드
     private val alertView = LinearLayout(ctx)
@@ -225,13 +237,34 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
             }
         }
         override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
-            if (velocityY > -600) return false
-            when (shape) {
-                Shape.ALERT, Shape.EVENT -> dismissPop()
-                Shape.EXPANDED -> { openKey = null; refresh() }
-                else -> return false
+            val horizontal = kotlin.math.abs(velocityX) > kotlin.math.abs(velocityY)
+            // 좌우로 밀기: 섬과 작은 원 자리 바꾸기
+            if (horizontal && kotlin.math.abs(velocityX) > 900 && shape == Shape.COMPACT) {
+                swap(); return true
             }
-            return true
+            // 아래로 당기기: 펼치기
+            if (!horizontal && velocityY > 600) {
+                when (shape) {
+                    Shape.COMPACT -> {
+                        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                        openKey = primary()?.let { keyOf(it) }
+                        refresh()
+                    }
+                    Shape.ALERT -> if (!alertLong) { performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); expandAlert() }
+                    else -> return false
+                }
+                return true
+            }
+            // 위로 밀기: 접기·닫기
+            if (!horizontal && velocityY < -600) {
+                when (shape) {
+                    Shape.ALERT, Shape.EVENT -> dismissPop()
+                    Shape.EXPANDED -> { openKey = null; refresh() }
+                    else -> return false
+                }
+                return true
+            }
+            return false
         }
     })
 
@@ -240,6 +273,9 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         card.background = bg
         card.outlineProvider = ViewOutlineProvider.BACKGROUND
         card.clipToOutline = true
+        tint.background = tintBg
+        tint.alpha = 0f
+        card.addView(tint, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         buildCompact()
         buildEvent()
         buildAlert()
@@ -315,7 +351,23 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         } else {
             list.addAll(acts); if (m != null) list.add(m)
         }
+        // 사용자가 앞으로 가져온 항목이 있으면 맨 앞으로
+        val pk = preferKey
+        if (pk != null) {
+            val i = list.indexOfFirst { keyOf(it) == pk }
+            if (i > 0) list.add(0, list.removeAt(i)) else if (i < 0) preferKey = null
+        }
         return list
+    }
+
+    /** 섬과 작은 원의 자리 바꾸기 */
+    private fun swap() {
+        val sec = secondary() ?: return
+        performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+        preferKey = keyOf(sec)
+        animatePress(0.9f, 90L) { f -> f }
+        postDelayed({ releasePress() }, 90)
+        refresh()
     }
 
     private fun primary(): Any? = items().firstOrNull()
@@ -404,7 +456,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private fun sizeFor(s: Shape): Size = when (s) {
         Shape.IDLE -> Size(idleW().toFloat(), idleH().toFloat(), idleH() / 2f)
         Shape.COMPACT -> Size(compactW().toFloat(), idleH().toFloat(), idleH() / 2f)
-        Shape.EVENT -> Size(eventW().toFloat(), idleH().toFloat(), idleH() / 2f)
+        Shape.EVENT -> Size(eventWidth().toFloat(), idleH().toFloat(), idleH() / 2f)
         Shape.ALERT -> Size(expW().toFloat(), max(measure(alertView), idleH() * 2).toFloat(), dp(32f))
         Shape.EXPANDED -> {
             val v = contentFor(s) ?: actView
@@ -430,6 +482,13 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         val views = allViews
         val startAlpha = views.associateWith { it.alpha }
         val startCardAlpha = card.alpha
+        val startTint = tint.alpha
+        val accent = accentFor(to)
+        val tintTarget = if (glow && accent != null && (to == Shape.EXPANDED || to == Shape.ALERT)) 1f else 0f
+        if (accent != null && tintTarget > 0f) {
+            tintBg.colors = intArrayOf(withAlpha(accent, 0x55), withAlpha(accent, 0x14), Color.TRANSPARENT)
+        }
+        keyline(accent)
         val fw = curW
         val fh = curH
         val fr = curR
@@ -473,6 +532,8 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
                         blur(v, o * blurMax)
                     }
                 }
+                val tc = ((f - 0.25f) / 0.45f).coerceIn(0f, 1f)
+                tint.alpha = startTint + (tintTarget - startTint) * tc
                 if (!idlePill) {
                     card.alpha = if (to == Shape.IDLE) startCardAlpha * (1f - ((f - 0.6f) / 0.4f).coerceIn(0f, 1f))
                     else max(startCardAlpha, (f / 0.12f).coerceIn(0f, 1f))
@@ -512,6 +573,9 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
             blur(v, 0f)
         }
         card.alpha = if (s == Shape.IDLE && !idlePill) 0f else 1f
+        val acc = accentFor(s)
+        tint.alpha = if (glow && acc != null && (s == Shape.EXPANDED || s == Shape.ALERT)) 1f else 0f
+        keyline(acc)
         val m = media
         cWave.playing = m != null && m.playing && s == Shape.COMPACT && primary() is MediaState
         mWave.playing = m != null && m.playing && s == Shape.EXPANDED
@@ -550,6 +614,55 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         card.layoutParams = lp
         bg.cornerRadius = max(0f, min(curR, curH / 2f))
         card.invalidateOutline()
+    }
+
+    // ======================= 색 =======================
+
+    /** 지금 모양에 어울리는 색 (없으면 null) */
+    private fun accentFor(s: Shape): Int? = when (s) {
+        Shape.IDLE -> null
+        Shape.EVENT -> (pop as? EventInfo)?.color
+        Shape.ALERT -> alertAccent
+        Shape.COMPACT, Shape.EXPANDED -> when (val p = primary()) {
+            is MediaState -> p.accent
+            is ActivityState -> p.accent
+            else -> null
+        }
+    }
+
+    /** 섬 테두리에 은은한 색 (아이폰 keyline) */
+    private fun keyline(color: Int?) {
+        if (glow && color != null && color != Color.WHITE) bg.setStroke(max(1, dpi(1)), withAlpha(color, 0x70))
+        else bg.setStroke(0, Color.TRANSPARENT)
+    }
+
+    private fun withAlpha(c: Int, a: Int) = Color.argb(a, Color.red(c), Color.green(c), Color.blue(c))
+
+    /** 아이콘(프로필 사진 등)의 대표색을 밝게 */
+    private fun accentOf(d: android.graphics.drawable.Drawable?): Int {
+        if (d == null) return Color.WHITE
+        return try {
+            val bmp = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888)
+            val c = android.graphics.Canvas(bmp)
+            val old = d.copyBounds()
+            d.setBounds(0, 0, 8, 8)
+            d.draw(c)
+            d.bounds = old
+            var r = 0; var g = 0; var b = 0; var n = 0
+            val hsv = FloatArray(3)
+            for (x in 0 until 8) for (y in 0 until 8) {
+                val px = bmp.getPixel(x, y)
+                if (Color.alpha(px) < 128) continue
+                Color.colorToHSV(px, hsv)
+                if (hsv[1] < 0.2f) continue
+                r += Color.red(px); g += Color.green(px); b += Color.blue(px); n++
+            }
+            if (n == 0) return Color.WHITE
+            Color.colorToHSV(Color.rgb(r / n, g / n, b / n), hsv)
+            hsv[1] = hsv[1].coerceIn(0.45f, 0.85f)
+            hsv[2] = hsv[2].coerceAtLeast(0.85f)
+            Color.HSVToColor(hsv)
+        } catch (_: Exception) { Color.WHITE }
     }
 
     // ======================= 전체화면·가로 =======================
@@ -666,9 +779,11 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
             t.ellipsize = TextUtils.TruncateAt.END
         }
         eLabel.setTextColor(Color.WHITE)
+        eventView.addView(eLock, LinearLayout.LayoutParams(dpi(20), dpi(20)))
         eventView.addView(eLabel)
         eventView.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
         eventView.addView(eValue)
+        eventView.addView(eBattery, LinearLayout.LayoutParams(dpi(26), dpi(12)).apply { marginStart = dpi(6) })
         card.addView(eventView, topCenter(dpi(260), dpi(30)))
     }
 
@@ -850,6 +965,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
 
     private fun bindAlert(info: IslandInfo) {
         aIcon.setImageDrawable(info.icon)
+        alertAccent = accentOf(info.icon)
         aTitle.text = info.title
         aApp.text = if (info.trailing.isNullOrEmpty()) "지금" else "${info.trailing} · 지금"
         aApp.visibility = View.VISIBLE
@@ -881,7 +997,17 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         eLabel.text = e.label
         eValue.text = e.value
         eValue.setTextColor(e.color)
+        eLabel.visibility = if (e.label.isEmpty()) View.GONE else View.VISIBLE
+        eLock.visibility = if (e.kind == EventInfo.UNLOCK) View.VISIBLE else View.GONE
+        eBattery.visibility = if (e.kind == EventInfo.BATTERY) View.VISIBLE else View.GONE
+        if (e.kind == EventInfo.UNLOCK) eLock.playOpen()
+        if (e.kind == EventInfo.BATTERY) { eBattery.color = e.color; eBattery.fillTo(e.level) }
+        eventView.layoutParams = (eventView.layoutParams as FrameLayout.LayoutParams).apply { width = eventWidth() }
     }
+
+    /** 잠금 해제는 자물쇠만 보이도록 좁게 */
+    private fun eventWidth(): Int =
+        if ((pop as? EventInfo)?.kind == EventInfo.UNLOCK) min(screenW - dpi(24), idleW() + dpi(34) * 2) else eventW()
 
     private fun bindMedia(m: MediaState) {
         if (m.art != null) mArt.setImageBitmap(m.art) else mArt.setImageDrawable(m.appIcon)
@@ -956,9 +1082,12 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
             addView(img, FrameLayout.LayoutParams(dpi(20), dpi(20)).apply { gravity = Gravity.CENTER })
             addView(ring, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             alpha = 0f
-            setOnClickListener {
-                performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+            // 탭 = 섬과 자리 바꾸기, 길게 = 그 앱 열기
+            setOnClickListener { swap() }
+            setOnLongClickListener {
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 open(item)
+                true
             }
         }
 

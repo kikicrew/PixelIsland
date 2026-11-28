@@ -122,7 +122,40 @@ class MainActivity : Activity() {
             setPadding(0, pad / 2, 0, pad / 2)
             setOnCheckedChangeListener { _, on -> Prefs.setEvents(this@MainActivity, on) }
         })
+        root.addView(Switch(this).apply {
+            text = "잠금 해제할 때 자물쇠 애니메이션"
+            textSize = 16f
+            isChecked = Prefs.unlock(this@MainActivity)
+            setPadding(0, pad / 2, 0, pad / 2)
+            setOnCheckedChangeListener { _, on -> Prefs.setUnlock(this@MainActivity, on) }
+        })
+        root.addView(TextView(this).apply {
+            text = "이 단어가 들어간 알림만 띄우기 (쉼표로 구분, 비우면 전체)"
+            textSize = 14f
+            setPadding(0, pad / 2, 0, 0)
+        })
+        root.addView(EditText(this).apply {
+            hint = "예: 엄마, 택배, 회의"
+            setSingleLine()
+            setText(Prefs.keywordsRaw(this@MainActivity))
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) = Prefs.setKeywords(this@MainActivity, s?.toString().orEmpty())
+            })
+        })
+
         header("모양과 동작")
+        root.addView(Switch(this).apply {
+            text = "섬 테두리·배경 색 효과"
+            textSize = 16f
+            isChecked = Prefs.glow(this@MainActivity)
+            setPadding(0, pad / 2, 0, pad / 2)
+            setOnCheckedChangeListener { _, on ->
+                Prefs.setGlow(this@MainActivity, on)
+                NotiListener.instance?.applySettings()
+            }
+        })
         root.addView(Switch(this).apply {
             text = "알림이 없을 때도 작은 섬 보이기"
             textSize = 16f
@@ -175,6 +208,15 @@ class MainActivity : Activity() {
                 override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
                 override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
             })
+        })
+
+        root.addView(TextView(this).apply {
+            textSize = 13f
+            setTextColor(Color.DKGRAY)
+            setPadding(0, pad / 2, 0, 0)
+            text = "조작법\n• 탭: 앱 열기\n• 길게 누르기 또는 아래로 당기기: 펼치기\n" +
+                "• 위로 밀기 / 바깥 누르기: 접기\n• 좌우로 밀기 또는 옆의 작은 원 탭: 두 항목 자리 바꾸기\n" +
+                "• 작은 원 길게 누르기: 그 앱 열기"
         })
 
         header("테스트")
@@ -298,6 +340,33 @@ class MainActivity : Activity() {
                 }
             }
             row.addView(cb, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+            // 체크한 앱만: '내용 숨김' 칩 (켜면 보낸 사람만 보이고 메시지 내용은 가림)
+            val chip = TextView(this).apply {
+                textSize = 12f
+                setPadding((10 * d).toInt(), (5 * d).toInt(), (10 * d).toInt(), (5 * d).toInt())
+            }
+            fun paintChip() {
+                val on = app.pkg in Prefs.hiddenApps(this)
+                chip.text = if (on) "🔒 내용 숨김" else "내용 보임"
+                chip.setTextColor(if (on) Color.WHITE else Color.DKGRAY)
+                chip.background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = 14 * d
+                    setColor(if (on) Color.parseColor("#5E5CE6") else Color.parseColor("#E5E5EA"))
+                }
+                chip.visibility = if (app.pkg in Prefs.selected(this)) android.view.View.VISIBLE else android.view.View.GONE
+            }
+            paintChip()
+            chip.setOnClickListener {
+                Prefs.setHidden(this, app.pkg, app.pkg !in Prefs.hiddenApps(this))
+                paintChip()
+            }
+            cb.setOnCheckedChangeListener { _, on ->
+                Prefs.setSelected(this@MainActivity, app.pkg, on)
+                paintChip()
+                refresh()
+            }
+            row.addView(chip)
             listBox.addView(row)
         }
     }

@@ -23,10 +23,18 @@ data class IslandInfo(
 
 /** 충전·무음·이어폰 같은 짧은 시스템 표시 (작은 섬 좌우에 글자) */
 data class EventInfo(
-    val label: String,              // 카메라 왼쪽 (예: "⚡ 충전")
+    val label: String,              // 카메라 왼쪽 (예: "충전 중")
     val value: String,              // 카메라 오른쪽 (예: "85%")
-    val color: Int = Color.WHITE,   // 오른쪽 글자 색
-)
+    val color: Int = Color.WHITE,   // 오른쪽 글자·테두리 색
+    val kind: Int = TEXT,           // TEXT / BATTERY(배터리 그림이 차오름) / UNLOCK(자물쇠가 열림)
+    val level: Int = -1,            // BATTERY일 때 %
+) {
+    companion object {
+        const val TEXT = 0
+        const val BATTERY = 1
+        const val UNLOCK = 2
+    }
+}
 
 /** 재생 중인 음악 */
 data class MediaState(

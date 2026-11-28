@@ -36,6 +36,27 @@ object Prefs {
     fun skipQuiet(ctx: Context) = sp(ctx).getBoolean("skipQuiet", true)
     fun setSkipQuiet(ctx: Context, on: Boolean) = sp(ctx).edit().putBoolean("skipQuiet", on).apply()
 
+    /** 잠금 해제할 때 자물쇠 애니메이션 */
+    fun unlock(ctx: Context) = sp(ctx).getBoolean("unlock", true)
+    fun setUnlock(ctx: Context, on: Boolean) = sp(ctx).edit().putBoolean("unlock", on).apply()
+
+    /** 섬 테두리·배경 색 효과 */
+    fun glow(ctx: Context) = sp(ctx).getBoolean("glow", true)
+    fun setGlow(ctx: Context, on: Boolean) = sp(ctx).edit().putBoolean("glow", on).apply()
+
+    /** 내용을 숨길 앱 (보낸 사람만 보임) */
+    fun hiddenApps(ctx: Context): Set<String> = sp(ctx).getStringSet("hiddenApps", emptySet()) ?: emptySet()
+    fun setHidden(ctx: Context, pkg: String, on: Boolean) {
+        val s = hiddenApps(ctx).toMutableSet()
+        if (on) s.add(pkg) else s.remove(pkg)
+        sp(ctx).edit().putStringSet("hiddenApps", s).apply()
+    }
+
+    /** 이 단어가 들어간 알림만 띄우기 (쉼표로 구분, 비우면 전체) */
+    fun keywordsRaw(ctx: Context) = sp(ctx).getString("keywords", "") ?: ""
+    fun keywords(ctx: Context) = keywordsRaw(ctx).split(",").map { it.trim() }.filter { it.isNotEmpty() }
+    fun setKeywords(ctx: Context, raw: String) = sp(ctx).edit().putString("keywords", raw).apply()
+
     fun durationMs(ctx: Context) = sp(ctx).getLong("duration", 4000L)
     fun setDurationMs(ctx: Context, ms: Long) = sp(ctx).edit().putLong("duration", ms).apply()
 }

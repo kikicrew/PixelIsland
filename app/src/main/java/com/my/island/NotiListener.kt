@@ -151,7 +151,14 @@ class NotiListener : NotificationListenerService() {
             when (i.action) {
                 Intent.ACTION_POWER_CONNECTED -> {
                     val level = batteryLevel()
-                    event(EventInfo("⚡ 충전 중", if (level >= 0) "$level%" else "", Color.parseColor("#34C759")))
+                    event(
+                        EventInfo("⚡ 충전 중", if (level >= 0) "$level%" else "", Color.parseColor("#34C759"),
+                            kind = EventInfo.BATTERY, level = level),
+                        2800
+                    )
+                }
+                Intent.ACTION_USER_PRESENT -> if (Prefs.unlock(this@NotiListener)) {
+                    event(EventInfo("", "", Color.WHITE, kind = EventInfo.UNLOCK), 1200)
                 }
                 Intent.ACTION_BATTERY_LOW -> {
                     val level = batteryLevel()
@@ -192,9 +199,9 @@ class NotiListener : NotificationListenerService() {
         return bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
     }
 
-    private fun event(e: EventInfo) {
+    private fun event(e: EventInfo, ms: Long = 2200) {
         val isl = ensureIsland() ?: return
-        isl.post { isl.event(e) }
+        isl.post { isl.event(e, ms) }
     }
 
     private fun startEvents() {
@@ -202,6 +209,7 @@ class NotiListener : NotificationListenerService() {
         eventsOn = true
         val f = IntentFilter().apply {
             addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_USER_PRESENT)
             addAction(Intent.ACTION_BATTERY_LOW)
             addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
         }
@@ -308,6 +316,7 @@ class NotiListener : NotificationListenerService() {
         isl.post {
             isl.ringPad = (Prefs.ringPadDp(this) * resources.displayMetrics.density).toInt()
             isl.idlePill = Prefs.enabled(this) && Prefs.idlePill(this)
+            isl.glow = Prefs.glow(this)
         }
     }
 
@@ -390,6 +399,10 @@ class NotiListener : NotificationListenerService() {
         if (title.isBlank() && text.isBlank()) return
         val sub = if (!convo.isNullOrBlank() && convo != title) convo else appLabel(pkg)
 
+        // 키워드를 정해 두었으면 그 단어가 들어간 알림만
+        val kws = Prefs.keywords(this)
+        if (kws.isNotEmpty() && kws.none { k -> title.contains(k, true) || text.contains(k, true) }) return
+
         val sig = "$title|$text"
         if (lastShown[sbn.key] == sig) return
         lastShown[sbn.key] = sig
@@ -401,7 +414,9 @@ class NotiListener : NotificationListenerService() {
         val actions = n.actions.orEmpty()
             .filter { it.actionIntent != null && it.remoteInputs.isNullOrEmpty() && !it.title.isNullOrBlank() }
             .map { it.title.toString() to it.actionIntent }
-        show(IslandInfo(sbn.key, icon, title, text, trailing = sub, onTap = pi?.let { p -> { open(p) } }, actions = actions))
+        // 이 앱은 '내용 숨기기'로 해 두었으면 보낸 사람(제목)만 보이고 내용은 가림
+        val shownText = if (pkg in Prefs.hiddenApps(this)) "새 메시지가 있어요" else text
+        show(IslandInfo(sbn.key, icon, title, shownText, trailing = sub, onTap = pi?.let { p -> { open(p) } }, actions = actions))
     }
 
     /** MessagingStyle 알림에서 (보낸 사람, 마지막 메시지) */

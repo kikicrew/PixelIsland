@@ -4,12 +4,13 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
-import android.content.Context
+import android.app.Activity
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Outline
-import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.view.GestureDetector
@@ -18,10 +19,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
-import android.view.WindowManager
 import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
-import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -29,62 +28,61 @@ import android.widget.TextView
 import kotlin.math.max
 import kotlin.math.roundToInt
 
+/** 섬에 표시할 내용 */
+data class IslandInfo(
+    val key: String,
+    val icon: Drawable?,
+    val title: String,
+    val text: String = "",
+    val trailing: String? = null,   // 작은 섬 오른쪽 짧은 글자 ("8분")
+    val progress: Int = -1,         // 0~100, -1이면 진행바 없음
+    val onTap: (() -> Unit)? = null,
+)
+
+/**
+ * 앱 안에서 카메라 구멍 주변에 그리는 다이나믹 아일랜드.
+ * 특수 권한이 필요 없습니다. 내 앱 화면 위에만 그려집니다.
+ *
+ *   val island = InAppIsland(activity).also { it.attach() }
+ *   island.show(IslandInfo(...), expand = false)
+ *   island.hide()
+ *
+ * 조작: 탭 = onTap 실행(없으면 펼치기/접기), 길게 누르기 = 펼치기, 위로 밀기 = 접기
+ */
 @SuppressLint("ViewConstructor")
-class IslandView(ctx: Context, private val wm: WindowManager) : FrameLayout(ctx) {
+class InAppIsland(private val activity: Activity) : FrameLayout(activity) {
 
     enum class Mode { HIDDEN, COMPACT, EXPANDED }
-
-    var onTap: (() -> Unit)? = null
-    var onHold: (() -> Unit)? = null
 
     var mode = Mode.HIDDEN
         private set
     private var current: IslandInfo? = null
 
-    private val density = ctx.resources.displayMetrics.density
+    private val density = activity.resources.displayMetrics.density
     private fun dp(v: Float) = v * density
     private fun dpi(v: Int) = (v * density).roundToInt()
 
+    private val host = activity.window.decorView as ViewGroup
     private val bg = GradientDrawable().apply { setColor(Color.BLACK) }
-    private val hole: Rect
-    private val screenW: Int
-    private val pillH: Int
-    private val params: WindowManager.LayoutParams
+
+    private var screenW = activity.resources.displayMetrics.widthPixels
+    private var hole = Rect(screenW / 2 - dpi(12), dpi(10), screenW / 2 + dpi(12), dpi(34))
+    private var pillH = dpi(34)
 
     private var curW = 0f
     private var curH = 0f
     private var curR = 0f
     private var anim: ValueAnimator? = null
 
-    // 작은(compact) 상태: [아이콘] ··· (카메라) ··· [텍스트]
-    private val compactRow = LinearLayout(ctx)
-    private val cIcon = ImageView(ctx)
-    private val cText = TextView(ctx)
+    private val compactRow = LinearLayout(activity)
+    private val cIcon = ImageView(activity)
+    private val cText = TextView(activity)
 
-    // 펼친(expanded) 상태
-    private val expandedBox = LinearLayout(ctx)
-    private val eIcon = ImageView(ctx)
-    private val eTitle = TextView(ctx)
-    private val eText = TextView(ctx)
-    private val progressBar = ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal)
-    private val controls = LinearLayout(ctx)
-    private val btnPrev = ImageButton(ctx)
-    private val btnPlay = ImageButton(ctx)
-    private val btnNext = ImageButton(ctx)
-
-    private val gestures = GestureDetector(ctx, object : GestureDetector.SimpleOnGestureListener() {
-        override fun onDown(e: MotionEvent): Boolean = true
-        override fun onSingleTapUp(e: MotionEvent): Boolean {
-            onTap?.invoke(); return true
-        }
-        override fun onLongPress(e: MotionEvent) {
-            onHold?.invoke()
-        }
-        override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
-            if (velocityY < -800 && mode == Mode.EXPANDED) { go(Mode.COMPACT); return true }
-            return false
-        }
-    })
+    private val expandedBox = LinearLayout(activity)
+    private val eIcon = ImageView(activity)
+    private val eTitle = TextView(activity)
+    private val eText = TextView(activity)
+    private val progressBar = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal)
 
     private val ovalOutline = object : ViewOutlineProvider() {
         override fun getOutline(view: View, outline: Outline) {
@@ -92,60 +90,95 @@ class IslandView(ctx: Context, private val wm: WindowManager) : FrameLayout(ctx)
         }
     }
 
-    init {
-        // 카메라 구멍 위치 계산
-        val metrics = wm.currentWindowMetrics
-        screenW = metrics.bounds.width()
-        val cut = metrics.windowInsets.displayCutout?.boundingRectTop
-        hole = if (cut != null && !cut.isEmpty) Rect(cut)
-        else Rect(screenW / 2 - dpi(12), dpi(10), screenW / 2 + dpi(12), dpi(34))
-        pillH = max(hole.height() + dpi(10), dpi(32))
-
-        params = WindowManager.LayoutParams(
-            hole.width(), hole.height(),
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-            title = "PixelIsland"
+    private val gestures = GestureDetector(activity, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onDown(e: MotionEvent): Boolean = true
+        override fun onSingleTapUp(e: MotionEvent): Boolean {
+            val tap = current?.onTap
+            if (mode == Mode.EXPANDED || tap == null) toggle() else tap()
+            return true
         }
+        override fun onLongPress(e: MotionEvent) {
+            if (mode == Mode.COMPACT) go(Mode.EXPANDED)
+        }
+        override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
+            if (velocityY < -800 && mode == Mode.EXPANDED) { go(Mode.COMPACT); return true }
+            return false
+        }
+    })
 
+    init {
         background = bg
         outlineProvider = ViewOutlineProvider.BACKGROUND
         clipToOutline = true
+        elevation = dp(100f)
         visibility = View.INVISIBLE
-
         buildCompact()
         buildExpanded()
-
-        curW = hole.width().toFloat()
-        curH = hole.height().toFloat()
-        curR = curH / 2f
     }
 
-    private fun roundOutline(r: Float) = object : ViewOutlineProvider() {
-        override fun getOutline(view: View, outline: Outline) {
-            outline.setRoundRect(0, 0, view.width, view.height, r)
+    // ---------- 외부 API ----------
+
+    fun attach() {
+        host.addView(this, FrameLayout.LayoutParams(1, 1))
+        host.post {
+            readCutout()
+            curW = hole.width().toFloat(); curH = hole.height().toFloat(); curR = curH / 2f
+            applyLayout()
         }
+    }
+
+    fun detach() {
+        anim?.cancel()
+        host.removeView(this)
+    }
+
+    /** expand: true=펼침, false=작게, null=현재 상태 유지 */
+    fun show(info: IslandInfo, expand: Boolean? = null) {
+        current = info
+        bind(info)
+        go(
+            when {
+                expand == true -> Mode.EXPANDED
+                expand == false -> Mode.COMPACT
+                mode == Mode.HIDDEN -> Mode.COMPACT
+                else -> mode
+            }
+        )
+    }
+
+    fun hide() {
+        current = null
+        go(Mode.HIDDEN)
+    }
+
+    fun toggle() {
+        if (current == null) return
+        go(if (mode == Mode.EXPANDED) Mode.COMPACT else Mode.EXPANDED)
+    }
+
+    // ---------- 내부 ----------
+
+    private fun readCutout() {
+        screenW = host.width.takeIf { it > 0 } ?: screenW
+        val cut = host.rootWindowInsets?.displayCutout?.boundingRectTop
+        hole = if (cut != null && !cut.isEmpty) Rect(cut)
+        else Rect(screenW / 2 - dpi(12), dpi(10), screenW / 2 + dpi(12), dpi(34))
+        pillH = max(hole.height() + dpi(10), dpi(32))
+        compactRow.layoutParams = (compactRow.layoutParams as FrameLayout.LayoutParams).also { it.height = pillH }
+        val s = pillH - dpi(10)
+        cIcon.layoutParams = LinearLayout.LayoutParams(s, s)
+        expandedBox.setPadding(dpi(18), pillH + dpi(2), dpi(18), dpi(16))
     }
 
     private fun buildCompact() {
         compactRow.orientation = LinearLayout.HORIZONTAL
         compactRow.gravity = Gravity.CENTER_VERTICAL
         compactRow.setPadding(dpi(6), 0, dpi(14), 0)
-
-        val s = pillH - dpi(10)
         cIcon.scaleType = ImageView.ScaleType.CENTER_CROP
         cIcon.outlineProvider = ovalOutline
         cIcon.clipToOutline = true
-        compactRow.addView(cIcon, LinearLayout.LayoutParams(s, s))
+        compactRow.addView(cIcon, LinearLayout.LayoutParams(dpi(24), dpi(24)))
         compactRow.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-
         cText.setTextColor(Color.WHITE)
         cText.textSize = 12f
         cText.maxLines = 1
@@ -161,14 +194,17 @@ class IslandView(ctx: Context, private val wm: WindowManager) : FrameLayout(ctx)
 
     private fun buildExpanded() {
         expandedBox.orientation = LinearLayout.VERTICAL
-        expandedBox.setPadding(dpi(18), pillH + dpi(2), dpi(18), dpi(14))
+        expandedBox.setPadding(dpi(18), pillH + dpi(2), dpi(18), dpi(16))
 
         val row = LinearLayout(context)
         row.orientation = LinearLayout.HORIZONTAL
         row.gravity = Gravity.CENTER_VERTICAL
-
         eIcon.scaleType = ImageView.ScaleType.CENTER_CROP
-        eIcon.outlineProvider = roundOutline(dp(12f))
+        eIcon.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, dp(12f))
+            }
+        }
         eIcon.clipToOutline = true
         row.addView(eIcon, LinearLayout.LayoutParams(dpi(52), dpi(52)))
 
@@ -190,27 +226,11 @@ class IslandView(ctx: Context, private val wm: WindowManager) : FrameLayout(ctx)
         expandedBox.addView(row)
 
         progressBar.max = 100
-        progressBar.progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#34C759"))
-        progressBar.progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#33FFFFFF"))
+        progressBar.progressTintList = ColorStateList.valueOf(Color.parseColor("#34C759"))
+        progressBar.progressBackgroundTintList = ColorStateList.valueOf(Color.parseColor("#33FFFFFF"))
         val plp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpi(6))
         plp.topMargin = dpi(12)
         expandedBox.addView(progressBar, plp)
-
-        controls.orientation = LinearLayout.HORIZONTAL
-        controls.gravity = Gravity.CENTER
-        controls.setPadding(0, dpi(8), 0, 0)
-        setupButton(btnPrev, android.R.drawable.ic_media_previous) {
-            current?.media?.transportControls?.skipToPrevious()
-        }
-        setupButton(btnPlay, android.R.drawable.ic_media_pause) {
-            val info = current ?: return@setupButton
-            val tc = info.media?.transportControls ?: return@setupButton
-            if (info.isPlaying) tc.pause() else tc.play()
-        }
-        setupButton(btnNext, android.R.drawable.ic_media_next) {
-            current?.media?.transportControls?.skipToNext()
-        }
-        expandedBox.addView(controls)
 
         expandedBox.alpha = 0f
         expandedBox.visibility = View.GONE
@@ -220,71 +240,15 @@ class IslandView(ctx: Context, private val wm: WindowManager) : FrameLayout(ctx)
         )
     }
 
-    private fun setupButton(b: ImageButton, icon: Int, click: () -> Unit) {
-        b.setImageResource(icon)
-        b.background = null
-        b.setColorFilter(Color.WHITE)
-        b.scaleType = ImageView.ScaleType.FIT_CENTER
-        b.setPadding(dpi(8), dpi(8), dpi(8), dpi(8))
-        b.setOnClickListener { click() }
-        val lp = LinearLayout.LayoutParams(dpi(48), dpi(48))
-        lp.marginStart = dpi(12)
-        lp.marginEnd = dpi(12)
-        controls.addView(b, lp)
-    }
-
-    // ---------- 외부 API ----------
-
-    fun attach() {
-        applyLayout()
-        wm.addView(this, params)
-    }
-
-    fun detach() {
-        anim?.cancel()
-        try { wm.removeView(this) } catch (_: Exception) {}
-    }
-
-    /** expand: true=펼침, false=작게, null=현재 상태 유지 */
-    fun show(info: IslandInfo, expand: Boolean?) {
-        current = info
-        bind(info)
-        val target = when {
-            expand == true -> Mode.EXPANDED
-            expand == false -> Mode.COMPACT
-            mode == Mode.HIDDEN -> Mode.COMPACT
-            else -> mode
-        }
-        go(target)
-    }
-
-    fun hide() {
-        current = null
-        go(Mode.HIDDEN)
-    }
-
-    fun toggle() {
-        if (current == null) return
-        go(if (mode == Mode.EXPANDED) Mode.COMPACT else Mode.EXPANDED)
-    }
-
-    fun currentInfo(): IslandInfo? = current
-
-    // ---------- 내부 ----------
-
     private fun bind(info: IslandInfo) {
         cIcon.setImageDrawable(info.icon)
         eIcon.setImageDrawable(info.icon)
-        cText.text = info.trailing ?: if (info.media != null) "♪" else info.title
-        progressBar.visibility = if (info.progress >= 0) View.VISIBLE else View.GONE
-        if (info.progress >= 0) progressBar.progress = info.progress
+        cText.text = info.trailing ?: info.title
         eTitle.text = info.title
         eText.text = info.text
         eText.visibility = if (info.text.isEmpty()) View.GONE else View.VISIBLE
-        controls.visibility = if (info.media != null) View.VISIBLE else View.GONE
-        btnPlay.setImageResource(
-            if (info.isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
-        )
+        progressBar.visibility = if (info.progress >= 0) View.VISIBLE else View.GONE
+        if (info.progress >= 0) progressBar.progress = info.progress
     }
 
     private fun go(target: Mode) {
@@ -326,7 +290,7 @@ class IslandView(ctx: Context, private val wm: WindowManager) : FrameLayout(ctx)
             .setDuration(180).start()
 
         animateTo(tw, th, tr) {
-            if (mode == Mode.HIDDEN) { visibility = View.INVISIBLE; applyLayout() }
+            if (mode == Mode.HIDDEN) visibility = View.INVISIBLE
             if (mode != Mode.EXPANDED) expandedBox.visibility = View.GONE
         }
     }
@@ -356,22 +320,18 @@ class IslandView(ctx: Context, private val wm: WindowManager) : FrameLayout(ctx)
     private fun applyLayout() {
         val w = max(1, curW.roundToInt())
         val h = max(1, curH.roundToInt())
-        params.width = w
-        params.height = h
-        params.x = (hole.centerX() - w / 2).coerceIn(0, max(0, screenW - w))
-        // 카메라 구멍을 중심으로, 커질 때는 아래로 자람
-        params.y = if (h <= pillH) max(0, hole.centerY() - h / 2) else max(0, hole.centerY() - pillH / 2)
+        val lp = (layoutParams as? FrameLayout.LayoutParams) ?: return
+        lp.width = w
+        lp.height = h
+        lp.gravity = Gravity.TOP or Gravity.START
+        lp.leftMargin = (hole.centerX() - w / 2).coerceIn(0, max(0, screenW - w))
+        lp.topMargin = if (h <= pillH) max(0, hole.centerY() - h / 2) else max(0, hole.centerY() - pillH / 2)
+        layoutParams = lp
         bg.cornerRadius = max(0f, minOf(curR, h / 2f))
         invalidateOutline()
-        // 숨김 상태에서는 터치를 아래 앱으로 그대로 통과
-        params.flags = if (mode == Mode.HIDDEN && visibility != View.VISIBLE)
-            params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-        else params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
-        if (isAttachedToWindow) {
-            try { wm.updateViewLayout(this, params) } catch (_: Exception) {}
-        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(event: MotionEvent): Boolean = gestures.onTouchEvent(event)
+    override fun onTouchEvent(event: MotionEvent): Boolean =
+        if (mode == Mode.HIDDEN) false else gestures.onTouchEvent(event)
 }

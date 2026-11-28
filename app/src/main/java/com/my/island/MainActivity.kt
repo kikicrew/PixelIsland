@@ -2,16 +2,17 @@ package com.my.island
 
 import android.Manifest
 import android.app.Activity
-import android.app.NotificationManager
-import android.content.ComponentName
+import android.app.PendingIntent
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.PowerManager
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -21,12 +22,9 @@ import android.widget.Toast
 class MainActivity : Activity() {
 
     private lateinit var status: TextView
-
-    // full 버전에만 알림 리스너가 들어 있음
-    private val listenerName get() = "$packageName.NotiListener"
-    private val hasListener: Boolean by lazy {
-        try { Class.forName("com.my.island.NotiListener"); true } catch (_: Exception) { false }
-    }
+    private lateinit var island: InAppIsland
+    private val handler = Handler(Looper.getMainLooper())
+    private var demo: Runnable? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,7 +35,6 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
         }
-
         root.addView(TextView(this).apply {
             text = "Pixel Island"
             textSize = 26f
@@ -45,9 +42,16 @@ class MainActivity : Activity() {
         })
         status = TextView(this).apply {
             textSize = 15f
-            setPadding(0, pad / 2, 0, pad)
+            setPadding(0, pad / 2, 0, pad / 2)
         }
         root.addView(status)
+
+        fun section(t: String) = root.addView(TextView(this).apply {
+            text = t
+            textSize = 13f
+            setTextColor(Color.DKGRAY)
+            setPadding(0, pad, 0, pad / 4)
+        })
 
         fun button(label: String, action: () -> Unit) {
             root.addView(Button(this).apply {
@@ -57,91 +61,66 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
 
-        button("① 다른 앱 위에 표시 허용") {
-            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        section("앱 안 섬 (권한 필요 없음)")
+        button("섬: 배달 진행 보기") { runDemo(inApp = true, live = false) }
+        button("섬: 알림처럼 펼쳤다 접기") {
+            island.show(
+                IslandInfo("alert", appIcon(), "결제 완료", "23,000원이 결제됐어요"),
+                expand = true
+            )
+            handler.postDelayed({ if (demo == null) island.hide() }, 4000)
         }
-        if (hasListener) button("② 알림 접근 허용 (음악·알림 표시용)") {
-            val cn = ComponentName(packageName, listenerName).flattenToString()
-            try {
-                startActivity(
-                    Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
-                        .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, cn)
-                )
-            } catch (_: Exception) {
-                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-            }
-        }
-        if (hasListener) button("②-1 알림 접근이 회색이면: 앱 정보 → ⋮ → 제한된 설정 허용") {
-            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-        }
-        button("③ 배터리 제한 없음") {
-            try {
-                startActivity(
-                    Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
-                )
-            } catch (_: Exception) {
-                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-            }
-        }
-        button("▶ 섬 켜기") {
-            if (!Settings.canDrawOverlays(this)) {
-                Toast.makeText(this, "먼저 ①을 허용해 주세요", Toast.LENGTH_SHORT).show()
-            } else {
-                startForegroundService(Intent(this, IslandService::class.java))
-                status.postDelayed({ refresh() }, 300)
-            }
-        }
-        button("■ 섬 끄기") {
-            stopService(Intent(this, IslandService::class.java))
-            status.postDelayed({ refresh() }, 300)
-        }
-        button("테스트 알림 띄우기") {
-            if (!IslandService.running) {
-                Toast.makeText(this, "먼저 섬을 켜 주세요", Toast.LENGTH_SHORT).show()
-            } else {
-                IslandBus.alert(
-                    IslandInfo("test", applicationInfo.loadIcon(packageManager), "Pixel Island", "섬이 잘 동작하고 있어요 👋")
-                )
-            }
-        }
+        button("섬 숨기기") { stopDemo(); island.hide() }
 
-        button("Live Activity 테스트 (배달 15초)") {
-            if (!IslandService.running) {
-                Toast.makeText(this, "먼저 섬을 켜 주세요", Toast.LENGTH_SHORT).show()
-                return@button
-            }
-            val icon = applicationInfo.loadIcon(packageManager)
-            var sec = 0
-            val h = android.os.Handler(mainLooper)
-            val tick = object : Runnable {
-                override fun run() {
-                    if (sec > 15) { IslandBus.endLive("test-live"); return }
-                    val left = 15 - sec
-                    IslandBus.live(
-                        IslandInfo(
-                            "test-live", icon, "치킨 배달 중", "기사님이 이동 중이에요",
-                            trailing = if (left > 0) "${left}초" else "도착",
-                            progress = sec * 100 / 15,
-                        )
-                    )
-                    sec++
-                    h.postDelayed(this, 1000)
-                }
-            }
-            h.post(tick)
+        section("상태바 Live Update (Android 16+, 알림 권한만 사용)")
+        button("알림 권한 허용") {
+            if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+        button("Live Update: 배달 진행 (홈으로 나가서 상태바 확인)") { runDemo(inApp = true, live = true) }
+        button("Live Update: 5분 타이머") {
+            LiveUpdate.update(
+                this, "timer", "타이머", "5분 타이머 진행 중",
+                countdownTo = System.currentTimeMillis() + 5 * 60_000,
+                tap = openApp(),
+                smallIcon = android.R.drawable.ic_lock_idle_alarm,
+            )
+            refresh()
+        }
+        button("Live Update 모두 끄기") {
+            stopDemo()
+            LiveUpdate.end(this, "delivery")
+            LiveUpdate.end(this, "timer")
+            island.hide()
+        }
+        button("이 앱 알림 설정 열기") {
+            startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            )
         }
 
         root.addView(TextView(this).apply {
             textSize = 13f
             setPadding(0, pad, 0, 0)
-            text = "사용법\n• 탭: 해당 앱 열기 (펼친 상태면 접기)\n• 길게 누르기: 펼치기\n• 펼친 상태에서 위로 밀기: 접기\n• 음악 재생 중이면 섬에 계속 표시됩니다"
+            text = "섬 조작\n• 탭: 연결된 동작 실행 (펼친 상태면 접기)\n• 길게 누르기: 펼치기\n• 위로 밀기: 접기"
         })
 
-        setContentView(ScrollView(this).apply { addView(root) })
-
-        if (Build.VERSION.SDK_INT >= 33) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        val scroll = ScrollView(this).apply { addView(root) }
+        // 화면이 상태바 밑까지 그려지므로 내용은 상태바 아래부터 시작
+        scroll.setOnApplyWindowInsetsListener { v, insets ->
+            val top = insets.getInsets(WindowInsets.Type.systemBars()).top
+            v.setPadding(0, top, 0, 0)
+            insets
         }
+        setContentView(scroll)
+        // 밝은 배경이므로 상태바 아이콘을 어둡게
+        window.insetsController?.setSystemBarsAppearance(
+            android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
+            android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+        )
+
+        island = InAppIsland(this)
+        island.attach()
     }
 
     override fun onResume() {
@@ -149,16 +128,67 @@ class MainActivity : Activity() {
         refresh()
     }
 
-    private fun refresh() {
-        val overlay = Settings.canDrawOverlays(this)
-        val nm = getSystemService(NotificationManager::class.java)
-        val listener = hasListener &&
-            nm.isNotificationListenerAccessGranted(ComponentName(packageName, listenerName))
-        val battery = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
-        fun mark(b: Boolean) = if (b) "✅" else "❌"
-        status.text = "${mark(overlay)} 다른 앱 위에 표시\n" +
-            (if (hasListener) "${mark(listener)} 알림 접근\n" else "ℹ️ 라이트 버전 (음악·알림 자동 감지 없음)\n") +
-            "${mark(battery)} 배터리 제한 없음\n" +
-            "${mark(IslandService.running)} 섬 실행 중"
+    override fun onDestroy() {
+        stopDemo()
+        super.onDestroy()
     }
+
+    private fun refresh() {
+        val notif = Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        val live = LiveUpdate.isAvailable(this)
+        fun mark(b: Boolean) = if (b) "✅" else "❌"
+        status.text = "${mark(notif)} 알림 권한\n" +
+            "${mark(live)} Live Updates 사용 가능 (Android 16+)"
+    }
+
+    /** 30초짜리 배달 시뮬레이션 */
+    private fun runDemo(inApp: Boolean, live: Boolean) {
+        if (live && Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            Toast.makeText(this, "먼저 '알림 권한 허용'을 눌러 주세요", Toast.LENGTH_SHORT).show()
+            return
+        }
+        stopDemo()
+        val total = 30
+        var sec = 0
+        val icon = appIcon()
+        val r = object : Runnable {
+            override fun run() {
+                if (sec > total) {
+                    if (live) LiveUpdate.end(this@MainActivity, "delivery")
+                    if (inApp) island.hide()
+                    demo = null
+                    return
+                }
+                val left = total - sec
+                val pct = sec * 100 / total
+                val short = if (left > 0) "${left}초" else "도착"
+                val text = if (left > 0) "기사님이 이동 중이에요" else "배달이 도착했어요"
+                if (inApp) island.show(IslandInfo("delivery", icon, "치킨 배달 중", text, short, pct), expand = null)
+                if (live) LiveUpdate.update(
+                    this@MainActivity, "delivery", "치킨 배달 중", text,
+                    shortText = short, progress = pct, tap = openApp(),
+                )
+                sec++
+                handler.postDelayed(this, 1000)
+            }
+        }
+        demo = r
+        handler.post(r)
+    }
+
+    private fun stopDemo() {
+        demo?.let { handler.removeCallbacks(it) }
+        demo = null
+    }
+
+    private fun appIcon() = applicationInfo.loadIcon(packageManager)
+
+    private fun openApp(): PendingIntent = PendingIntent.getActivity(
+        this, 0,
+        Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
 }

@@ -113,7 +113,7 @@ class MainActivity : Activity() {
             setPadding(dp(8), dp(56), dp(8), dp(4))
         })
         root.addView(TextView(this).apply {
-            text = "카메라 주변의 다이나믹 아일랜드"
+            text = getString(R.string.subtitle)
             textSize = 15f
             typeface = PixelStyle.text(400)
             setTextColor(cOnVar)
@@ -126,47 +126,47 @@ class MainActivity : Activity() {
         statusGroup = group()
 
         // ---------- 표시할 것 ----------
-        section("표시할 것")
+        section(getString(R.string.sec_show))
         group().also { g ->
-            switchRow(g, "섬에 알림 표시", "고른 앱의 새 알림을 섬에 띄워요", Prefs.enabled(this)) {
+            switchRow(g, getString(R.string.show_alerts), getString(R.string.show_alerts_sum), Prefs.enabled(this)) {
                 Prefs.setEnabled(this, it); NotiListener.instance?.applySettings()
             }
-            switchRow(g, "음악", "재생 중인 곡을 섬에 표시해요", Prefs.music(this)) {
+            switchRow(g, getString(R.string.music), getString(R.string.music_sum), Prefs.music(this)) {
                 Prefs.setMusic(this, it); NotiListener.instance?.refreshMedia()
             }
-            switchRow(g, "진행 중인 작업", "타이머·다운로드·내비·통화", Prefs.activities(this)) {
+            switchRow(g, getString(R.string.activities), getString(R.string.activities_sum), Prefs.activities(this)) {
                 Prefs.setActivities(this, it); NotiListener.instance?.refreshMedia()
             }
-            switchRow(g, "시스템 표시", "충전, 무음·진동, 이어폰 연결", Prefs.events(this)) {
+            switchRow(g, getString(R.string.events), getString(R.string.events_sum), Prefs.events(this)) {
                 Prefs.setEvents(this, it)
             }
-            switchRow(g, "잠금 해제 애니메이션", "잠금을 풀면 자물쇠가 열려요", Prefs.unlock(this)) {
+            switchRow(g, getString(R.string.unlock), getString(R.string.unlock_sum), Prefs.unlock(this)) {
                 Prefs.setUnlock(this, it)
             }
-            switchRow(g, "조용한 알림 숨기기", "무음으로 오는 알림은 띄우지 않아요", Prefs.skipQuiet(this)) {
+            switchRow(g, getString(R.string.skip_quiet), getString(R.string.skip_quiet_sum), Prefs.skipQuiet(this)) {
                 Prefs.setSkipQuiet(this, it)
             }
-            fieldRow(g, "키워드 필터", "이 단어가 들어간 알림만 (쉼표로 구분, 비우면 전체)",
-                "예: 엄마, 택배, 회의", Prefs.keywordsRaw(this)) { Prefs.setKeywords(this, it) }
+            fieldRow(g, getString(R.string.keywords), getString(R.string.keywords_sum),
+                getString(R.string.keywords_hint), Prefs.keywordsRaw(this)) { Prefs.setKeywords(this, it) }
             finish(g)
         }
 
         // ---------- 평소 섬 ----------
-        section("평소 섬")
+        section(getString(R.string.sec_idle))
         group().also { g ->
-            switchRow(g, "항상 보이기", "알림이 없을 때도 카메라 주변에 섬을 띄워요", Prefs.idlePill(this)) {
+            switchRow(g, getString(R.string.always_show), getString(R.string.always_show_sum), Prefs.idlePill(this)) {
                 Prefs.setIdlePill(this, it); NotiListener.instance?.applySettings()
             }
-            sliderRow(g, "가로", 0, 160, Prefs.idleWdp(this), { if (it == 0) "카메라에 맞춤" else "${it}dp" }) {
+            sliderRow(g, getString(R.string.width), 0, 160, Prefs.idleWdp(this), { if (it == 0) getString(R.string.fit_camera) else getString(R.string.dp_value, it) }) {
                 Prefs.setIdleWdp(this, it); NotiListener.instance?.applySettings()
             }
-            sliderRow(g, "세로", 0, 60, Prefs.idleHdp(this), { if (it == 0) "카메라에 맞춤" else "${it}dp" }) {
+            sliderRow(g, getString(R.string.height), 0, 60, Prefs.idleHdp(this), { if (it == 0) getString(R.string.fit_camera) else getString(R.string.dp_value, it) }) {
                 Prefs.setIdleHdp(this, it); NotiListener.instance?.applySettings()
             }
-            sliderRow(g, "카메라 주변 여백", 0, 16, Prefs.ringPadDp(this), { "${it}dp" }) {
+            sliderRow(g, getString(R.string.ring_pad), 0, 16, Prefs.ringPadDp(this), { getString(R.string.dp_value, it) }) {
                 Prefs.setRingPadDp(this, it); NotiListener.instance?.applySettings()
             }
-            actionRow(g, "카메라에 맞춤으로 되돌리기", null) {
+            actionRow(g, getString(R.string.reset_fit), null) {
                 Prefs.setIdleWdp(this, 0); Prefs.setIdleHdp(this, 0)
                 NotiListener.instance?.applySettings(); recreate()
             }
@@ -174,39 +174,39 @@ class MainActivity : Activity() {
         }
 
         // ---------- 음악 섬 ----------
-        section("음악 섬")
+        section(getString(R.string.sec_music))
         group().also { g ->
-            switchRow(g, "제목·가수 표시", "작은 섬에 노래 제목을 보여줘요", Prefs.musicText(this)) {
+            switchRow(g, getString(R.string.music_text), getString(R.string.music_text_sum), Prefs.musicText(this)) {
                 Prefs.setMusicText(this, it); NotiListener.instance?.applySettings()
             }
-            sliderRow(g, "왼쪽 최대 길이", 12, 48, Prefs.leftPct(this), { "화면의 $it%" }) {
+            sliderRow(g, getString(R.string.left_max), 12, 48, Prefs.leftPct(this), { getString(R.string.pct_screen, it) }) {
                 Prefs.setLeftPct(this, it); NotiListener.instance?.applySettings()
             }
-            sliderRow(g, "오른쪽 최대 길이", 8, 48, Prefs.rightPct(this), { "화면의 $it%" }) {
+            sliderRow(g, getString(R.string.right_max), 8, 48, Prefs.rightPct(this), { getString(R.string.pct_screen, it) }) {
                 Prefs.setRightPct(this, it); NotiListener.instance?.applySettings()
             }
-            noteRow(g, "카메라 중심에서 잰 길이예요. 시계나 상태바 아이콘을 가리면 줄이세요.")
+            noteRow(g, getString(R.string.music_note))
             finish(g)
         }
 
         // ---------- 알림 카드 ----------
-        section("알림 카드")
+        section(getString(R.string.sec_card))
         group().also { g ->
-            sliderRow(g, "가로", 0, 440, Prefs.cardWdp(this), { if (it == 0) "자동" else "${it}dp" }) {
+            sliderRow(g, getString(R.string.width), 0, 440, Prefs.cardWdp(this), { if (it == 0) getString(R.string.auto) else getString(R.string.dp_value, it) }) {
                 Prefs.setCardWdp(this, it); NotiListener.instance?.applySettings()
             }
-            sliderRow(g, "세로(최소)", 0, 300, Prefs.cardHdp(this), { if (it == 0) "내용에 맞춤" else "${it}dp" }) {
+            sliderRow(g, getString(R.string.min_height), 0, 300, Prefs.cardHdp(this), { if (it == 0) getString(R.string.fit_content) else getString(R.string.dp_value, it) }) {
                 Prefs.setCardHdp(this, it); NotiListener.instance?.applySettings()
             }
-            sliderRow(g, "위치", 0, 160, Prefs.cardDropDp(this), { if (it == 0) "카메라에 붙어서" else "${it}dp 아래로" },
+            sliderRow(g, getString(R.string.position), 0, 160, Prefs.cardDropDp(this), { if (it == 0) getString(R.string.at_camera) else getString(R.string.dp_down, it) },
                 onStop = { previewCard() }) {
                 Prefs.setCardDropDp(this, it); NotiListener.instance?.applySettings()
             }
-            sliderRow(g, "표시 시간", 2, 10, (Prefs.durationMs(this) / 1000).toInt(), { "${it}초" }) {
+            sliderRow(g, getString(R.string.duration), 2, 10, (Prefs.durationMs(this) / 1000).toInt(), { getString(R.string.seconds, it) }) {
                 Prefs.setDurationMs(this, it * 1000L)
             }
-            actionRow(g, "미리보기", "지금 설정으로 알림 카드를 띄워 봐요") { previewCard() }
-            actionRow(g, "기본값으로", null) {
+            actionRow(g, getString(R.string.preview), getString(R.string.preview_sum)) { previewCard() }
+            actionRow(g, getString(R.string.defaults), null) {
                 Prefs.setCardWdp(this, 0); Prefs.setCardHdp(this, 0); Prefs.setCardDropDp(this, 0)
                 NotiListener.instance?.applySettings(); recreate()
             }
@@ -214,39 +214,39 @@ class MainActivity : Activity() {
         }
 
         // ---------- 효과 ----------
-        section("효과")
+        section(getString(R.string.sec_effects))
         group().also { g ->
-            switchRow(g, "색 테두리와 빛", "앨범·알림 색으로 섬 테두리와 카드를 물들여요", Prefs.glow(this)) {
+            switchRow(g, getString(R.string.glow), getString(R.string.glow_sum), Prefs.glow(this)) {
                 Prefs.setGlow(this, it); NotiListener.instance?.applySettings()
             }
             finish(g)
         }
 
         // ---------- 조작법 ----------
-        section("조작법")
+        section(getString(R.string.sec_gestures))
         group().also { g ->
+            noteRow(g, getString(R.string.g_where))
             for ((t, s) in listOf(
-                "탭" to "앱 열기",
-                "길게 누르기 · 아래로 당기기" to "펼치기 (알림은 전체 내용과 버튼)",
-                "위로 밀기 · 바깥 누르기" to "접기",
-                "좌우로 밀기 · 작은 원 탭" to "두 항목 자리 바꾸기",
-                "작은 원 길게 누르기" to "그 앱 열기",
-            )) infoRow(g, t, s)
+                R.string.g_tap to R.string.g_tap_sum,
+                R.string.g_hold to R.string.g_hold_sum,
+                R.string.g_up to R.string.g_up_sum,
+                R.string.g_side to R.string.g_side_sum,
+            )) infoRow(g, getString(t), getString(s))
             finish(g)
         }
 
         // ---------- 테스트 ----------
-        section("테스트")
+        section(getString(R.string.sec_test))
         group().also { g ->
-            actionRow(g, "섬 바로 띄워보기", "알림 없이 섬을 펼쳐 봐요") { testIsland() }
-            actionRow(g, "테스트 알림 보내기", "3초 뒤에 와요. 홈으로 나가서 확인하세요") { testNotification() }
+            actionRow(g, getString(R.string.test_island), getString(R.string.test_island_sum)) { testIsland() }
+            actionRow(g, getString(R.string.test_noti), getString(R.string.test_noti_sum)) { testNotification() }
             finish(g)
         }
 
         // ---------- 알림 받을 앱 ----------
-        section("알림 받을 앱")
+        section(getString(R.string.sec_apps))
         search = EditText(this).apply {
-            hint = "앱 검색"
+            hint = getString(R.string.search_apps)
             setSingleLine()
             textSize = 16f
             typeface = PixelStyle.text(400)
@@ -257,7 +257,7 @@ class MainActivity : Activity() {
         }
         root.addView(search, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
         listGroup = group()
-        infoRow(listGroup, "앱 목록 불러오는 중…", null)
+        infoRow(listGroup, getString(R.string.loading_apps), null)
         finish(listGroup)
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -350,7 +350,7 @@ class MainActivity : Activity() {
         }, FrameLayout.LayoutParams(dp(16), dp(12)).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END; rightMargin = dp(10) })
 
         card.addView(TextView(this).apply {
-            text = "눌러서 알림 카드 미리보기"
+            text = getString(R.string.hero_hint)
             textSize = 14f
             typeface = PixelStyle.text(500)
             setTextColor(cOnPriC)
@@ -370,18 +370,18 @@ class MainActivity : Activity() {
         val count = Prefs.selected(this).size
 
         if (listener && overlay && connected) {
-            statusRow(statusGroup, true, "준비 완료", "알림 받을 앱 ${count}개 선택됨", null, null)
+            statusRow(statusGroup, true, getString(R.string.ready), getString(R.string.apps_selected, count), null, null)
         } else {
-            statusRow(statusGroup, listener, "알림 접근",
-                if (listener) "허용됨" else "알림을 읽어 섬에 띄우려면 필요해요",
-                if (listener) null else "허용") { showDisclosure() }
-            statusRow(statusGroup, overlay, "다른 앱 위에 표시",
-                if (overlay) "허용됨" else "섬을 화면 위에 그리려면 필요해요",
-                if (overlay) null else "허용") {
+            statusRow(statusGroup, listener, getString(R.string.listener_access),
+                if (listener) getString(R.string.allowed) else getString(R.string.listener_need),
+                if (listener) null else getString(R.string.allow)) { showDisclosure() }
+            statusRow(statusGroup, overlay, getString(R.string.overlay_access),
+                if (overlay) getString(R.string.allowed) else getString(R.string.overlay_need),
+                if (overlay) null else getString(R.string.allow)) {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             }
-            if (listener) statusRow(statusGroup, connected, "알림 서비스",
-                if (connected) "연결됨" else "연결 중이에요. 잠시 뒤에도 안 되면 알림 접근을 껐다 켜 주세요", null, null)
+            if (listener) statusRow(statusGroup, connected, getString(R.string.service),
+                if (connected) getString(R.string.connected) else getString(R.string.connecting), null, null)
         }
         finish(statusGroup)
     }
@@ -391,18 +391,10 @@ class MainActivity : Activity() {
      */
     private fun showDisclosure() {
         android.app.AlertDialog.Builder(this)
-            .setTitle("알림 접근 권한 안내")
-            .setMessage(
-                "Camera Island는 카메라 주변 섬에 알림을 보여주기 위해 다음 정보를 읽어요.\n\n" +
-                "• 내가 고른 앱 알림의 제목·내용·보낸 사람·아이콘\n" +
-                "• 재생 중인 음악의 제목·가수·앨범아트\n" +
-                "• 타이머·다운로드처럼 진행 중인 알림의 진행 상태\n\n" +
-                "읽은 내용은 섬에 잠깐 보여줄 때만 휴대폰 안에서 쓰고, 저장하거나 밖으로 보내지 않아요. " +
-                "인터넷 권한도 없어요.\n\n" +
-                "다음 화면에서 Camera Island를 켜 주세요."
-            )
-            .setPositiveButton("동의하고 계속") { _, _ -> openListenerSettings() }
-            .setNegativeButton("취소", null)
+            .setTitle(getString(R.string.disclosure_title))
+            .setMessage(getString(R.string.disclosure_msg))
+            .setPositiveButton(getString(R.string.agree_continue)) { _, _ -> openListenerSettings() }
+            .setNegativeButton(getString(R.string.cancel), null)
             .show()
     }
 
@@ -447,7 +439,7 @@ class MainActivity : Activity() {
         listGroup.removeAllViews()
         val q = search.text.toString()
         val shown = apps.filter { q.isBlank() || it.label.contains(q, ignoreCase = true) }
-        if (shown.isEmpty()) infoRow(listGroup, if (apps.isEmpty()) "앱 목록 불러오는 중…" else "찾는 앱이 없어요", null)
+        if (shown.isEmpty()) infoRow(listGroup, if (apps.isEmpty()) getString(R.string.loading_apps) else getString(R.string.no_apps), null)
         for (app in shown) appRow(listGroup, app)
         finish(listGroup)
     }
@@ -465,7 +457,7 @@ class MainActivity : Activity() {
         }
         fun paintChip() {
             val on = app.pkg in Prefs.hiddenApps(this)
-            chip.text = if (on) "내용 숨김" else "내용 보임"
+            chip.text = if (on) getString(R.string.chip_hidden) else getString(R.string.chip_shown)
             chip.setTextColor(if (on) cOnPriC else cOnVar)
             chip.background = GradientDrawable().apply {
                 cornerRadius = dpf(8f)
@@ -498,29 +490,29 @@ class MainActivity : Activity() {
     private fun previewCard() {
         val svc = NotiListener.instance
         if (svc == null || !Settings.canDrawOverlays(this)) {
-            toast("먼저 위쪽 권한을 허용해 주세요")
+            toast(getString(R.string.toast_grant_first))
             return
         }
         svc.show(
             IslandInfo("preview", applicationInfo.loadIcon(packageManager), "Camera Island",
-                "알림 카드가 이렇게 보여요. 크기와 위치는 아래 '알림 카드'에서 바꿀 수 있어요.", trailing = "미리보기")
+                getString(R.string.preview_card_text), trailing = getString(R.string.preview))
         )
     }
 
     private fun testIsland() {
         val svc = NotiListener.instance
         val msg = when {
-            !NotiListener.isGranted(this) -> "먼저 알림 접근을 허용해 주세요"
-            !Settings.canDrawOverlays(this) -> "먼저 다른 앱 위에 표시를 허용해 주세요"
-            svc == null -> "알림 서비스가 아직 연결되지 않았어요. 알림 접근을 껐다가 다시 켜 주세요"
-            !svc.hasIsland() -> "섬을 만들지 못했어요. 폰을 재시작해 보세요"
+            !NotiListener.isGranted(this) -> getString(R.string.toast_need_listener)
+            !Settings.canDrawOverlays(this) -> getString(R.string.toast_need_overlay)
+            svc == null -> getString(R.string.toast_not_connected)
+            !svc.hasIsland() -> getString(R.string.toast_no_island)
             else -> null
         }
         if (msg != null || svc == null) {
             toast(msg ?: "")
             return
         }
-        svc.show(IslandInfo("test", applicationInfo.loadIcon(packageManager), "Camera Island", "섬이 잘 동작하고 있어요", trailing = "테스트"))
+        svc.show(IslandInfo("test", applicationInfo.loadIcon(packageManager), "Camera Island", getString(R.string.test_works), trailing = getString(R.string.test_tag)))
     }
 
     private fun testNotification() {
@@ -530,28 +522,28 @@ class MainActivity : Activity() {
             // 이 앱의 알림 권한이 꺼져 있으면(한 번 거절하면 다시 묻지 않음) 진짜 알림 대신 섬에 바로 띄움
             val svc = NotiListener.instance
             if (svc == null || !Settings.canDrawOverlays(this)) {
-                toast("먼저 위쪽 권한을 허용해 주세요")
+                toast(getString(R.string.toast_grant_first))
                 return
             }
-            toast("알림 권한이 꺼져 있어 3초 뒤 섬에 바로 띄울게요. 홈으로 나가 보세요")
+            toast(getString(R.string.toast_noti_fallback))
             root.postDelayed({
                 svc.show(IslandInfo("test-noti", applicationInfo.loadIcon(packageManager), "Camera Island",
-                    "섬에 알림이 잘 떠요", trailing = "테스트"))
+                    getString(R.string.test_noti_text), trailing = getString(R.string.test_tag)))
             }, 3000)
             return
         }
-        toast("3초 뒤에 알림이 와요. 홈으로 나가 보세요")
+        toast(getString(R.string.toast_noti_soon))
         root.postDelayed({
             val nm = getSystemService(NotificationManager::class.java)
             if (nm.getNotificationChannel("test") == null) {
-                nm.createNotificationChannel(NotificationChannel("test", "테스트", NotificationManager.IMPORTANCE_DEFAULT))
+                nm.createNotificationChannel(NotificationChannel("test", getString(R.string.test_tag), NotificationManager.IMPORTANCE_DEFAULT))
             }
             nm.notify(
                 1,
                 Notification.Builder(this, "test")
                     .setSmallIcon(R.drawable.ic_bell)
                     .setContentTitle("Camera Island")
-                    .setContentText("섬에 알림이 잘 떠요")
+                    .setContentText(getString(R.string.test_noti_text))
                     .setAutoCancel(true)
                     .build()
             )

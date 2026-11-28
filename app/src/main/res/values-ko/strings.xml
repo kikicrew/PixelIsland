@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subtitle">카메라 주변의 다이나믹 아일랜드</string>
+    <string name="hero_hint">눌러서 알림 카드 미리보기</string>
+
+    <!-- 상태 -->
+    <string name="ready">준비 완료</string>
+    <string name="apps_selected">알림 받을 앱 %1$d개 선택됨</string>
+    <string name="listener_access">알림 접근</string>
+    <string name="listener_need">알림을 읽어 섬에 띄우려면 필요해요</string>
+    <string name="overlay_access">다른 앱 위에 표시</string>
+    <string name="overlay_need">섬을 화면 위에 그리려면 필요해요</string>
+    <string name="allowed">허용됨</string>
+    <string name="allow">허용</string>
+    <string name="service">알림 서비스</string>
+    <string name="connected">연결됨</string>
+    <string name="connecting">연결 중이에요. 잠시 뒤에도 안 되면 알림 접근을 껐다 켜 주세요</string>
+
+    <!-- 알림 접근 안내 -->
+    <string name="disclosure_title">알림 접근 권한 안내</string>
+    <string name="disclosure_msg">Camera Island는 카메라 주변 섬에 알림을 보여주기 위해 다음 정보를 읽어요.\n\n• 내가 고른 앱 알림의 제목·내용·보낸 사람·아이콘\n• 재생 중인 음악의 제목·가수·앨범아트\n• 타이머·다운로드처럼 진행 중인 알림의 진행 상태\n\n읽은 내용은 섬에 잠깐 보여줄 때만 휴대폰 안에서 쓰고, 저장하거나 밖으로 보내지 않아요. 인터넷 권한도 없어요.\n\n다음 화면에서 Camera Island를 켜 주세요.</string>
+    <string name="agree_continue">동의하고 계속</string>
+    <string name="cancel">취소</string>
+
+    <!-- 표시할 것 -->
+    <string name="sec_show">표시할 것</string>
+    <string name="show_alerts">섬에 알림 표시</string>
+    <string name="show_alerts_sum">고른 앱의 새 알림을 섬에 띄워요</string>
+    <string name="music">음악</string>
+    <string name="music_sum">재생 중인 곡을 섬에 표시해요</string>
+    <string name="activities">진행 중인 작업</string>
+    <string name="activities_sum">타이머·다운로드·내비·통화</string>
+    <string name="events">시스템 표시</string>
+    <string name="events_sum">충전, 무음·진동, 이어폰 연결</string>
+    <string name="unlock">잠금 해제 애니메이션</string>
+    <string name="unlock_sum">잠금을 풀면 자물쇠가 열려요</string>
+    <string name="skip_quiet">조용한 알림 숨기기</string>
+    <string name="skip_quiet_sum">무음으로 오는 알림은 띄우지 않아요</string>
+    <string name="keywords">키워드 필터</string>
+    <string name="keywords_sum">이 단어가 들어간 알림만 (쉼표로 구분, 비우면 전체)</string>
+    <string name="keywords_hint">예: 엄마, 택배, 회의</string>
+
+    <!-- 평소 섬 -->
+    <string name="sec_idle">평소 섬</string>
+    <string name="always_show">항상 보이기</string>
+    <string name="always_show_sum">알림이 없을 때도 카메라 주변에 섬을 띄워요</string>
+    <string name="width">가로</string>
+    <string name="height">세로</string>
+    <string name="fit_camera">카메라에 맞춤</string>
+    <string name="dp_value">%1$ddp</string>
+    <string name="ring_pad">카메라 주변 여백</string>
+    <string name="reset_fit">카메라에 맞춤으로 되돌리기</string>
+
+    <!-- 음악 섬 -->
+    <string name="sec_music">음악 섬</string>
+    <string name="music_text">제목·가수 표시</string>
+    <string name="music_text_sum">작은 섬에 노래 제목을 보여줘요</string>
+    <string name="left_max">왼쪽 최대 길이</string>
+    <string name="right_max">오른쪽 최대 길이</string>
+    <string name="pct_screen">화면의 %1$d%%</string>
+    <string name="music_note">카메라 중심에서 잰 길이예요. 시계나 상태바 아이콘을 가리면 줄이세요.</string>
+
+    <!-- 알림 카드 -->
+    <string name="sec_card">알림 카드</string>
+    <string name="auto">자동</string>
+    <string name="min_height">세로(최소)</string>
+    <string name="fit_content">내용에 맞춤</string>
+    <string name="position">위치</string>
+    <string name="at_camera">카메라에 붙어서</string>
+    <string name="dp_down">%1$ddp 아래로</string>
+    <string name="duration">표시 시간</string>
+    <string name="seconds">%1$d초</string>
+    <string name="preview">미리보기</string>
+    <string name="preview_sum">지금 설정으로 알림 카드를 띄워 봐요</string>
+    <string name="defaults">기본값으로</string>
+
+    <!-- 효과 -->
+    <string name="sec_effects">효과</string>
+    <string name="glow">색 테두리와 빛</string>
+    <string name="glow_sum">앨범·알림 색으로 섬 테두리와 카드를 물들여요</string>
+
+    <!-- 조작법 -->
+    <string name="sec_gestures">조작법</string>
+    <string name="g_where">섬은 상태바 안에 있어서, 섬 바로 아래를 눌러 조작해요</string>
+    <string name="g_tap">탭</string>
+    <string name="g_tap_sum">앱 열기</string>
+    <string name="g_hold">길게 누르기 · 아래로 당기기</string>
+    <string name="g_hold_sum">펼치기 (알림은 전체 내용과 버튼)</string>
+    <string name="g_up">위로 밀기 · 바깥 누르기</string>
+    <string name="g_up_sum">접기</string>
+    <string name="g_side">좌우로 밀기</string>
+    <string name="g_side_sum">두 항목 자리 바꾸기</string>
+
+    <!-- 테스트 -->
+    <string name="sec_test">테스트</string>
+    <string name="test_island">섬 바로 띄워보기</string>
+    <string name="test_island_sum">알림 없이 섬을 펼쳐 봐요</string>
+    <string name="test_noti">테스트 알림 보내기</string>
+    <string name="test_noti_sum">3초 뒤에 와요. 홈으로 나가서 확인하세요</string>
+    <string name="test_tag">테스트</string>
+    <string name="test_works">섬이 잘 동작하고 있어요</string>
+    <string name="test_noti_text">섬에 알림이 잘 떠요</string>
+    <string name="preview_card_text">알림 카드가 이렇게 보여요. 크기와 위치는 아래 \'알림 카드\'에서 바꿀 수 있어요.</string>
+    <string name="toast_grant_first">먼저 위쪽 권한을 허용해 주세요</string>
+    <string name="toast_need_listener">먼저 알림 접근을 허용해 주세요</string>
+    <string name="toast_need_overlay">먼저 다른 앱 위에 표시를 허용해 주세요</string>
+    <string name="toast_not_connected">알림 서비스가 아직 연결되지 않았어요. 알림 접근을 껐다가 다시 켜 주세요</string>
+    <string name="toast_no_island">섬을 만들지 못했어요. 폰을 재시작해 보세요</string>
+    <string name="toast_noti_soon">3초 뒤에 알림이 와요. 홈으로 나가 보세요</string>
+    <string name="toast_noti_fallback">알림 권한이 꺼져 있어 3초 뒤 섬에 바로 띄울게요. 홈으로 나가 보세요</string>
+
+    <!-- 알림 받을 앱 -->
+    <string name="sec_apps">알림 받을 앱</string>
+    <string name="search_apps">앱 검색</string>
+    <string name="loading_apps">앱 목록 불러오는 중…</string>
+    <string name="no_apps">찾는 앱이 없어요</string>
+    <string name="chip_hidden">내용 숨김</string>
+    <string name="chip_shown">내용 보임</string>
+
+    <!-- 섬 -->
+    <string name="now">지금</string>
+    <string name="playing_desc">재생 중: %1$s</string>
+    <string name="hidden_msg">새 메시지가 있어요</string>
+    <string name="ev_charging">충전 중</string>
+    <string name="ev_low">배터리 부족</string>
+    <string name="ev_silent">무음</string>
+    <string name="ev_vibrate">진동</string>
+    <string name="ev_sound">소리</string>
+    <string name="ev_on">켜짐</string>
+    <string name="ev_earphones">이어폰</string>
+    <string name="ev_disconnected">연결 해제</string>
+</resources>

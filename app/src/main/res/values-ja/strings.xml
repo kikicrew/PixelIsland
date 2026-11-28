@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subtitle">カメラの周りのダイナミックアイランド</string>
+    <string name="hero_hint">タップして通知カードをプレビュー</string>
+
+    <!-- 状態 -->
+    <string name="ready">準備完了</string>
+    <string name="apps_selected">通知を受け取るアプリ: %1$d 個</string>
+    <string name="listener_access">通知へのアクセス</string>
+    <string name="listener_need">通知を読み取ってアイランドに表示するために必要です</string>
+    <string name="overlay_access">他のアプリの上に重ねて表示</string>
+    <string name="overlay_need">アイランドを画面に表示するために必要です</string>
+    <string name="allowed">許可済み</string>
+    <string name="allow">許可</string>
+    <string name="service">通知サービス</string>
+    <string name="connected">接続済み</string>
+    <string name="connecting">接続中です。しばらくしても動かない場合は、通知へのアクセスをオフにしてからオンにしてください</string>
+
+    <!-- 通知アクセスの説明 -->
+    <string name="disclosure_title">通知へのアクセスについて</string>
+    <string name="disclosure_msg">Camera Island はカメラの周りのアイランドに通知を表示するため、次の情報を読み取ります。\n\n• 選んだアプリの通知のタイトル・本文・送信者・アイコン\n• 再生中の曲のタイトル・アーティスト・アルバムアート\n• タイマーやダウンロードなど進行中の通知の進み具合\n\n読み取った内容はアイランドに少し表示するときだけ端末内で使い、保存したり外部に送信したりしません。インターネットの権限もありません。\n\n次の画面で Camera Island をオンにしてください。</string>
+    <string name="agree_continue">同意して続ける</string>
+    <string name="cancel">キャンセル</string>
+
+    <!-- 表示する内容 -->
+    <string name="sec_show">表示する内容</string>
+    <string name="show_alerts">アイランドに通知を表示</string>
+    <string name="show_alerts_sum">選んだアプリの新しい通知をアイランドに表示します</string>
+    <string name="music">音楽</string>
+    <string name="music_sum">再生中の曲をアイランドに表示します</string>
+    <string name="activities">進行中の作業</string>
+    <string name="activities_sum">タイマー・ダウンロード・ナビ・通話</string>
+    <string name="events">システム表示</string>
+    <string name="events_sum">充電、マナー・バイブ、イヤホンの接続</string>
+    <string name="unlock">ロック解除アニメーション</string>
+    <string name="unlock_sum">ロックを解除すると鍵が開きます</string>
+    <string name="skip_quiet">サイレント通知を隠す</string>
+    <string name="skip_quiet_sum">音の鳴らない通知は表示しません</string>
+    <string name="keywords">キーワードフィルタ</string>
+    <string name="keywords_sum">この言葉を含む通知だけ（カンマ区切り、空欄ならすべて）</string>
+    <string name="keywords_hint">例: 母, 配達, 会議</string>
+
+    <!-- 通常のアイランド -->
+    <string name="sec_idle">通常のアイランド</string>
+    <string name="always_show">常に表示</string>
+    <string name="always_show_sum">通知がないときもカメラの周りにアイランドを表示します</string>
+    <string name="width">幅</string>
+    <string name="height">高さ</string>
+    <string name="fit_camera">カメラに合わせる</string>
+    <string name="dp_value">%1$ddp</string>
+    <string name="ring_pad">カメラ周りの余白</string>
+    <string name="reset_fit">カメラに合わせたサイズに戻す</string>
+
+    <!-- 音楽アイランド -->
+    <string name="sec_music">音楽アイランド</string>
+    <string name="music_text">曲名・アーティストを表示</string>
+    <string name="music_text_sum">小さなアイランドに曲名を表示します</string>
+    <string name="left_max">左側の最大の長さ</string>
+    <string name="right_max">右側の最大の長さ</string>
+    <string name="pct_screen">画面の %1$d%%</string>
+    <string name="music_note">カメラの中心からの長さです。時計やステータスバーのアイコンに重なる場合は短くしてください。</string>
+
+    <!-- 通知カード -->
+    <string name="sec_card">通知カード</string>
+    <string name="auto">自動</string>
+    <string name="min_height">高さ（最小）</string>
+    <string name="fit_content">内容に合わせる</string>
+    <string name="position">位置</string>
+    <string name="at_camera">カメラに付ける</string>
+    <string name="dp_down">%1$ddp 下へ</string>
+    <string name="duration">表示時間</string>
+    <string name="seconds">%1$d 秒</string>
+    <string name="preview">プレビュー</string>
+    <string name="preview_sum">今の設定で通知カードを表示します</string>
+    <string name="defaults">初期設定に戻す</string>
+
+    <!-- 効果 -->
+    <string name="sec_effects">効果</string>
+    <string name="glow">色の縁取りと光</string>
+    <string name="glow_sum">アルバムや通知の色でアイランドの縁とカードを染めます</string>
+
+    <!-- 操作方法 -->
+    <string name="sec_gestures">操作方法</string>
+    <string name="g_where">アイランドはステータスバーの中にあるので、すぐ下をタッチして操作します</string>
+    <string name="g_tap">タップ</string>
+    <string name="g_tap_sum">アプリを開く</string>
+    <string name="g_hold">長押し · 下に引く</string>
+    <string name="g_hold_sum">展開（通知は全文とボタン）</string>
+    <string name="g_up">上にスワイプ · 外側をタップ</string>
+    <string name="g_up_sum">閉じる</string>
+    <string name="g_side">左右にスワイプ</string>
+    <string name="g_side_sum">2 つの項目を入れ替える</string>
+
+    <!-- テスト -->
+    <string name="sec_test">テスト</string>
+    <string name="test_island">アイランドをすぐ表示</string>
+    <string name="test_island_sum">通知なしでアイランドを展開してみます</string>
+    <string name="test_noti">テスト通知を送る</string>
+    <string name="test_noti_sum">3 秒後に届きます。ホーム画面で確認してください</string>
+    <string name="test_tag">テスト</string>
+    <string name="test_works">アイランドは正常に動いています</string>
+    <string name="test_noti_text">アイランドに通知が表示されます</string>
+    <string name="preview_card_text">通知カードはこのように表示されます。サイズと位置は下の「通知カード」で変えられます。</string>
+    <string name="toast_grant_first">先に上の権限を許可してください</string>
+    <string name="toast_need_listener">先に通知へのアクセスを許可してください</string>
+    <string name="toast_need_overlay">先に他のアプリの上に重ねて表示を許可してください</string>
+    <string name="toast_not_connected">通知サービスがまだ接続されていません。通知へのアクセスをオフにしてからオンにしてください</string>
+    <string name="toast_no_island">アイランドを作成できませんでした。端末を再起動してみてください</string>
+    <string name="toast_noti_soon">3 秒後に通知が届きます。ホーム画面に戻ってください</string>
+    <string name="toast_noti_fallback">通知の権限がオフなので、3 秒後にアイランドに直接表示します。ホーム画面に戻ってください</string>
+
+    <!-- アプリ -->
+    <string name="sec_apps">通知を受け取るアプリ</string>
+    <string name="search_apps">アプリを検索</string>
+    <string name="loading_apps">アプリを読み込み中…</string>
+    <string name="no_apps">該当するアプリがありません</string>
+    <string name="chip_hidden">内容を隠す</string>
+    <string name="chip_shown">内容を表示</string>
+
+    <!-- アイランド -->
+    <string name="now">今</string>
+    <string name="playing_desc">再生中: %1$s</string>
+    <string name="hidden_msg">新しいメッセージがあります</string>
+    <string name="ev_charging">充電中</string>
+    <string name="ev_low">バッテリー残量低下</string>
+    <string name="ev_silent">マナー</string>
+    <string name="ev_vibrate">バイブ</string>
+    <string name="ev_sound">サウンド</string>
+    <string name="ev_on">オン</string>
+    <string name="ev_earphones">イヤホン</string>
+    <string name="ev_disconnected">切断</string>
+</resources>

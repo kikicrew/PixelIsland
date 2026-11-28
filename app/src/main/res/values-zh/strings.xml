@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subtitle">环绕摄像头的灵动岛</string>
+    <string name="hero_hint">点按预览通知卡片</string>
+
+    <!-- 状态 -->
+    <string name="ready">准备就绪</string>
+    <string name="apps_selected">已选择 %1$d 个接收通知的应用</string>
+    <string name="listener_access">通知使用权</string>
+    <string name="listener_need">需要此权限来读取通知并显示在岛上</string>
+    <string name="overlay_access">显示在其他应用上层</string>
+    <string name="overlay_need">需要此权限来在屏幕上绘制岛</string>
+    <string name="allowed">已允许</string>
+    <string name="allow">允许</string>
+    <string name="service">通知服务</string>
+    <string name="connected">已连接</string>
+    <string name="connecting">正在连接。如果稍后仍不可用，请关闭再重新开启通知使用权</string>
+
+    <!-- 通知使用权说明 -->
+    <string name="disclosure_title">关于通知使用权</string>
+    <string name="disclosure_msg">为了在摄像头周围的岛上显示通知，Camera Island 会读取以下信息：\n\n• 你选择的应用通知的标题、内容、发送者和图标\n• 正在播放的音乐的标题、歌手和专辑封面\n• 计时器、下载等进行中通知的进度\n\n这些内容只在手机上、仅在岛上短暂显示时使用，不会被保存或发送到任何地方。本应用也没有网络权限。\n\n请在下一个页面中开启 Camera Island。</string>
+    <string name="agree_continue">同意并继续</string>
+    <string name="cancel">取消</string>
+
+    <!-- 显示内容 -->
+    <string name="sec_show">显示内容</string>
+    <string name="show_alerts">在岛上显示通知</string>
+    <string name="show_alerts_sum">在岛上显示所选应用的新通知</string>
+    <string name="music">音乐</string>
+    <string name="music_sum">在岛上显示正在播放的歌曲</string>
+    <string name="activities">进行中的任务</string>
+    <string name="activities_sum">计时器、下载、导航、通话</string>
+    <string name="events">系统提示</string>
+    <string name="events_sum">充电、静音和振动、耳机连接</string>
+    <string name="unlock">解锁动画</string>
+    <string name="unlock_sum">解锁时显示锁打开的动画</string>
+    <string name="skip_quiet">隐藏静默通知</string>
+    <string name="skip_quiet_sum">不显示静默送达的通知</string>
+    <string name="keywords">关键词过滤</string>
+    <string name="keywords_sum">只显示包含这些词的通知（用逗号分隔，留空则全部显示）</string>
+    <string name="keywords_hint">例如：妈妈, 快递, 会议</string>
+
+    <!-- 平时的岛 -->
+    <string name="sec_idle">平时的岛</string>
+    <string name="always_show">始终显示</string>
+    <string name="always_show_sum">没有通知时也在摄像头周围显示岛</string>
+    <string name="width">宽度</string>
+    <string name="height">高度</string>
+    <string name="fit_camera">适应摄像头</string>
+    <string name="dp_value">%1$ddp</string>
+    <string name="ring_pad">摄像头周围边距</string>
+    <string name="reset_fit">恢复为适应摄像头</string>
+
+    <!-- 音乐岛 -->
+    <string name="sec_music">音乐岛</string>
+    <string name="music_text">显示歌名和歌手</string>
+    <string name="music_text_sum">在小岛上显示歌名</string>
+    <string name="left_max">左侧最大长度</string>
+    <string name="right_max">右侧最大长度</string>
+    <string name="pct_screen">屏幕的 %1$d%%</string>
+    <string name="music_note">从摄像头中心开始测量。如果遮住时钟或状态栏图标，请调短一些。</string>
+
+    <!-- 通知卡片 -->
+    <string name="sec_card">通知卡片</string>
+    <string name="auto">自动</string>
+    <string name="min_height">高度（最小）</string>
+    <string name="fit_content">适应内容</string>
+    <string name="position">位置</string>
+    <string name="at_camera">紧贴摄像头</string>
+    <string name="dp_down">向下 %1$ddp</string>
+    <string name="duration">显示时长</string>
+    <string name="seconds">%1$d 秒</string>
+    <string name="preview">预览</string>
+    <string name="preview_sum">用当前设置显示一张通知卡片</string>
+    <string name="defaults">恢复默认</string>
+
+    <!-- 效果 -->
+    <string name="sec_effects">效果</string>
+    <string name="glow">彩色描边和光晕</string>
+    <string name="glow_sum">用专辑和通知的颜色为岛的边框和卡片着色</string>
+
+    <!-- 操作方法 -->
+    <string name="sec_gestures">操作方法</string>
+    <string name="g_where">岛位于状态栏内，请点按岛的正下方进行操作</string>
+    <string name="g_tap">点按</string>
+    <string name="g_tap_sum">打开应用</string>
+    <string name="g_hold">长按 · 向下拉</string>
+    <string name="g_hold_sum">展开（通知会显示全文和按钮）</string>
+    <string name="g_up">向上滑 · 点按外部</string>
+    <string name="g_up_sum">收起</string>
+    <string name="g_side">左右滑动</string>
+    <string name="g_side_sum">交换两个项目的位置</string>
+
+    <!-- 测试 -->
+    <string name="sec_test">测试</string>
+    <string name="test_island">立即显示岛</string>
+    <string name="test_island_sum">不需要通知，直接展开岛看看</string>
+    <string name="test_noti">发送测试通知</string>
+    <string name="test_noti_sum">3 秒后送达。请回到主屏幕查看</string>
+    <string name="test_tag">测试</string>
+    <string name="test_works">岛运行正常</string>
+    <string name="test_noti_text">通知能正常显示在岛上</string>
+    <string name="preview_card_text">通知卡片会这样显示。可以在下方的“通知卡片”中更改大小和位置。</string>
+    <string name="toast_grant_first">请先允许上方的权限</string>
+    <string name="toast_need_listener">请先允许通知使用权</string>
+    <string name="toast_need_overlay">请先允许显示在其他应用上层</string>
+    <string name="toast_not_connected">通知服务尚未连接。请关闭再重新开启通知使用权</string>
+    <string name="toast_no_island">无法创建岛。请尝试重启手机</string>
+    <string name="toast_noti_soon">3 秒后会收到通知。请回到主屏幕</string>
+    <string name="toast_noti_fallback">通知权限已关闭，3 秒后会直接在岛上显示。请回到主屏幕</string>
+
+    <!-- 应用 -->
+    <string name="sec_apps">接收通知的应用</string>
+    <string name="search_apps">搜索应用</string>
+    <string name="loading_apps">正在加载应用列表…</string>
+    <string name="no_apps">没有找到应用</string>
+    <string name="chip_hidden">隐藏内容</string>
+    <string name="chip_shown">显示内容</string>
+
+    <!-- 岛 -->
+    <string name="now">现在</string>
+    <string name="playing_desc">正在播放：%1$s</string>
+    <string name="hidden_msg">有新消息</string>
+    <string name="ev_charging">正在充电</string>
+    <string name="ev_low">电量不足</string>
+    <string name="ev_silent">静音</string>
+    <string name="ev_vibrate">振动</string>
+    <string name="ev_sound">响铃</string>
+    <string name="ev_on">已开启</string>
+    <string name="ev_earphones">耳机</string>
+    <string name="ev_disconnected">已断开</string>
+</resources>

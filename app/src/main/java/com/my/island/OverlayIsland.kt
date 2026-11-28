@@ -1041,7 +1041,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private fun bindCompact(p: Any) {
         when (p) {
             is MediaState -> {
-                card.contentDescription = "재생 중: ${p.title}" + if (p.artist.isNotEmpty()) ", ${p.artist}" else ""
+                card.contentDescription = context.getString(R.string.playing_desc, p.title + if (p.artist.isNotEmpty()) ", ${p.artist}" else "")
                 if (p.art != null) cLead.setImageBitmap(p.art) else cLead.setImageDrawable(p.appIcon)
                 rounded(cLead, dp(6f))
                 cWave.visibility = View.VISIBLE
@@ -1126,7 +1126,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         aIcon.setImageDrawable(info.icon)
         alertAccent = accentOf(info.icon)
         aTitle.text = info.title
-        aApp.text = if (info.trailing.isNullOrEmpty()) "지금" else "${info.trailing} · 지금"
+        aApp.text = if (info.trailing.isNullOrEmpty()) context.getString(R.string.now) else "${info.trailing} · ${context.getString(R.string.now)}"
         aApp.visibility = View.VISIBLE
         aActions.removeAllViews()
         info.actions.take(3).forEachIndexed { i, (label, pi) ->

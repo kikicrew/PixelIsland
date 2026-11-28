@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subtitle">A Dynamic Island around your camera</string>
+    <string name="hero_hint">Tap to preview a notification card</string>
+
+    <!-- Status -->
+    <string name="ready">Ready</string>
+    <string name="apps_selected">%1$d apps selected for notifications</string>
+    <string name="listener_access">Notification access</string>
+    <string name="listener_need">Needed to read notifications and show them on the island</string>
+    <string name="overlay_access">Display over other apps</string>
+    <string name="overlay_need">Needed to draw the island on screen</string>
+    <string name="allowed">Allowed</string>
+    <string name="allow">Allow</string>
+    <string name="service">Notification service</string>
+    <string name="connected">Connected</string>
+    <string name="connecting">Connecting. If it still doesn\'t work in a moment, turn notification access off and on again</string>
+
+    <!-- Notification access disclosure -->
+    <string name="disclosure_title">About notification access</string>
+    <string name="disclosure_msg">To show notifications on the island around your camera, Camera Island reads:\n\n• Title, text, sender and icon of notifications from the apps you choose\n• Title, artist and album art of the music that\'s playing\n• Progress of ongoing notifications such as timers and downloads\n\nThis is used only on your phone, only while it\'s shown on the island. It is never stored or sent anywhere, and the app has no internet permission.\n\nOn the next screen, turn on Camera Island.</string>
+    <string name="agree_continue">Agree and continue</string>
+    <string name="cancel">Cancel</string>
+
+    <!-- What to show -->
+    <string name="sec_show">What to show</string>
+    <string name="show_alerts">Notifications on the island</string>
+    <string name="show_alerts_sum">Show new notifications from the apps you choose</string>
+    <string name="music">Music</string>
+    <string name="music_sum">Show the song that\'s playing</string>
+    <string name="activities">Ongoing tasks</string>
+    <string name="activities_sum">Timers, downloads, navigation, calls</string>
+    <string name="events">System events</string>
+    <string name="events_sum">Charging, silent and vibrate, earphones connected</string>
+    <string name="unlock">Unlock animation</string>
+    <string name="unlock_sum">A lock opens when you unlock the phone</string>
+    <string name="skip_quiet">Hide silent notifications</string>
+    <string name="skip_quiet_sum">Don\'t show notifications that arrive silently</string>
+    <string name="keywords">Keyword filter</string>
+    <string name="keywords_sum">Only notifications containing these words (comma-separated, empty for all)</string>
+    <string name="keywords_hint">e.g. mom, delivery, meeting</string>
+
+    <!-- Idle island -->
+    <string name="sec_idle">Idle island</string>
+    <string name="always_show">Always show</string>
+    <string name="always_show_sum">Keep the island around the camera even with no notifications</string>
+    <string name="width">Width</string>
+    <string name="height">Height</string>
+    <string name="fit_camera">Fit to camera</string>
+    <string name="dp_value">%1$ddp</string>
+    <string name="ring_pad">Space around camera</string>
+    <string name="reset_fit">Reset to fit the camera</string>
+
+    <!-- Music island -->
+    <string name="sec_music">Music island</string>
+    <string name="music_text">Show title and artist</string>
+    <string name="music_text_sum">Show the song title on the small island</string>
+    <string name="left_max">Max length on the left</string>
+    <string name="right_max">Max length on the right</string>
+    <string name="pct_screen">%1$d%% of screen</string>
+    <string name="music_note">Measured from the center of the camera. Make it shorter if it covers the clock or status bar icons.</string>
+
+    <!-- Notification card -->
+    <string name="sec_card">Notification card</string>
+    <string name="auto">Auto</string>
+    <string name="min_height">Height (min)</string>
+    <string name="fit_content">Fit content</string>
+    <string name="position">Position</string>
+    <string name="at_camera">Attached to camera</string>
+    <string name="dp_down">%1$ddp lower</string>
+    <string name="duration">Display time</string>
+    <string name="seconds">%1$ds</string>
+    <string name="preview">Preview</string>
+    <string name="preview_sum">Show a notification card with the current settings</string>
+    <string name="defaults">Reset to defaults</string>
+
+    <!-- Effects -->
+    <string name="sec_effects">Effects</string>
+    <string name="glow">Color outline and glow</string>
+    <string name="glow_sum">Tint the island outline and cards with album and notification colors</string>
+
+    <!-- Gestures -->
+    <string name="sec_gestures">Gestures</string>
+    <string name="g_where">The island sits inside the status bar, so touch just below it</string>
+    <string name="g_tap">Tap</string>
+    <string name="g_tap_sum">Open the app</string>
+    <string name="g_hold">Long press · Pull down</string>
+    <string name="g_hold_sum">Expand (notifications show full text and buttons)</string>
+    <string name="g_up">Swipe up · Tap outside</string>
+    <string name="g_up_sum">Collapse</string>
+    <string name="g_side">Swipe left or right</string>
+    <string name="g_side_sum">Swap the two items</string>
+
+    <!-- Test -->
+    <string name="sec_test">Test</string>
+    <string name="test_island">Show the island now</string>
+    <string name="test_island_sum">Expand the island without a notification</string>
+    <string name="test_noti">Send a test notification</string>
+    <string name="test_noti_sum">Arrives in 3 seconds. Go to the home screen to see it</string>
+    <string name="test_tag">Test</string>
+    <string name="test_works">The island is working</string>
+    <string name="test_noti_text">Notifications show up on the island</string>
+    <string name="preview_card_text">This is how a notification card looks. Change its size and position under \'Notification card\' below.</string>
+    <string name="toast_grant_first">Allow the permissions at the top first</string>
+    <string name="toast_need_listener">Allow notification access first</string>
+    <string name="toast_need_overlay">Allow display over other apps first</string>
+    <string name="toast_not_connected">The notification service isn\'t connected yet. Turn notification access off and on again</string>
+    <string name="toast_no_island">Couldn\'t create the island. Try restarting your phone</string>
+    <string name="toast_noti_soon">A notification arrives in 3 seconds. Go to the home screen</string>
+    <string name="toast_noti_fallback">Notification permission is off, so the card will appear on the island in 3 seconds. Go to the home screen</string>
+
+    <!-- Apps -->
+    <string name="sec_apps">Apps to show</string>
+    <string name="search_apps">Search apps</string>
+    <string name="loading_apps">Loading apps…</string>
+    <string name="no_apps">No matching apps</string>
+    <string name="chip_hidden">Content hidden</string>
+    <string name="chip_shown">Content shown</string>
+
+    <!-- Island -->
+    <string name="now">now</string>
+    <string name="playing_desc">Playing: %1$s</string>
+    <string name="hidden_msg">New message</string>
+    <string name="ev_charging">Charging</string>
+    <string name="ev_low">Battery low</string>
+    <string name="ev_silent">Silent</string>
+    <string name="ev_vibrate">Vibrate</string>
+    <string name="ev_sound">Sound</string>
+    <string name="ev_on">On</string>
+    <string name="ev_earphones">Earphones</string>
+    <string name="ev_disconnected">Disconnected</string>
+</resources>

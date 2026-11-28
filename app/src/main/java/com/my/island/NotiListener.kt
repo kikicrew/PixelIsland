@@ -194,7 +194,7 @@ class NotiListener : NotificationListenerService() {
                 Intent.ACTION_POWER_CONNECTED -> {
                     val level = batteryLevel()
                     event(
-                        EventInfo("충전 중", if (level >= 0) "$level%" else "", PixelStyle.GREEN, icon = R.drawable.ic_bolt,
+                        EventInfo(getString(R.string.ev_charging), if (level >= 0) "$level%" else "", PixelStyle.GREEN, icon = R.drawable.ic_bolt,
                             kind = EventInfo.BATTERY, level = level),
                         2800
                     )
@@ -204,12 +204,12 @@ class NotiListener : NotificationListenerService() {
                 }
                 Intent.ACTION_BATTERY_LOW -> {
                     val level = batteryLevel()
-                    event(EventInfo("배터리 부족", if (level >= 0) "$level%" else "", PixelStyle.ERROR, icon = R.drawable.ic_battery_alert))
+                    event(EventInfo(getString(R.string.ev_low), if (level >= 0) "$level%" else "", PixelStyle.ERROR, icon = R.drawable.ic_battery_alert))
                 }
                 AudioManager.RINGER_MODE_CHANGED_ACTION -> when (i.getIntExtra(AudioManager.EXTRA_RINGER_MODE, -1)) {
-                    AudioManager.RINGER_MODE_SILENT -> event(EventInfo("무음", "켜짐", PixelStyle.accent3(this@NotiListener), icon = R.drawable.ic_bell_off))
-                    AudioManager.RINGER_MODE_VIBRATE -> event(EventInfo("진동", "켜짐", PixelStyle.accent2(this@NotiListener), icon = R.drawable.ic_vibration))
-                    AudioManager.RINGER_MODE_NORMAL -> event(EventInfo("소리", "켜짐", PixelStyle.accent(this@NotiListener), icon = R.drawable.ic_bell))
+                    AudioManager.RINGER_MODE_SILENT -> event(EventInfo(getString(R.string.ev_silent), getString(R.string.ev_on), PixelStyle.accent3(this@NotiListener), icon = R.drawable.ic_bell_off))
+                    AudioManager.RINGER_MODE_VIBRATE -> event(EventInfo(getString(R.string.ev_vibrate), getString(R.string.ev_on), PixelStyle.accent2(this@NotiListener), icon = R.drawable.ic_vibration))
+                    AudioManager.RINGER_MODE_NORMAL -> event(EventInfo(getString(R.string.ev_sound), getString(R.string.ev_on), PixelStyle.accent(this@NotiListener), icon = R.drawable.ic_bell))
                 }
             }
         }
@@ -220,13 +220,13 @@ class NotiListener : NotificationListenerService() {
             if (!audioReady) return           // 처음 등록할 때 이미 연결된 기기 목록은 무시
             if (!Prefs.enabled(this@NotiListener) || !Prefs.events(this@NotiListener)) return
             added.firstOrNull { isHeadset(it) }?.let { d ->
-                val name = d.productName?.toString()?.takeIf { it.isNotBlank() } ?: "이어폰"
-                event(EventInfo(name, "연결됨", PixelStyle.accent(this@NotiListener), icon = R.drawable.ic_headphones))
+                val name = d.productName?.toString()?.takeIf { it.isNotBlank() } ?: getString(R.string.ev_earphones)
+                event(EventInfo(name, getString(R.string.connected), PixelStyle.accent(this@NotiListener), icon = R.drawable.ic_headphones))
             }
         }
         override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) {
             if (!Prefs.enabled(this@NotiListener) || !Prefs.events(this@NotiListener)) return
-            if (removed.any { isHeadset(it) }) event(EventInfo("이어폰", "연결 해제", PixelStyle.faint(this@NotiListener), icon = R.drawable.ic_headphones))
+            if (removed.any { isHeadset(it) }) event(EventInfo(getString(R.string.ev_earphones), getString(R.string.ev_disconnected), PixelStyle.faint(this@NotiListener), icon = R.drawable.ic_headphones))
         }
     }
 
@@ -477,7 +477,7 @@ class NotiListener : NotificationListenerService() {
             .filter { it.actionIntent != null && it.remoteInputs.isNullOrEmpty() && !it.title.isNullOrBlank() }
             .map { it.title.toString() to it.actionIntent }
         // 이 앱은 '내용 숨기기'로 해 두었으면 보낸 사람(제목)만 보이고 내용은 가림
-        val shownText = if (pkg in Prefs.hiddenApps(this)) "새 메시지가 있어요" else text
+        val shownText = if (pkg in Prefs.hiddenApps(this)) getString(R.string.hidden_msg) else text
         show(IslandInfo(sbn.key, icon, title, shownText, trailing = sub, onTap = pi?.let { p -> { open(p) } }, actions = actions))
     }
 

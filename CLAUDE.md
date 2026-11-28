@@ -18,9 +18,15 @@ Pixel 8 Pro(Android 17)에서 카메라 펀치홀 주변에 아이폰 다이나�
 - `PixelStyle.kt` — Google Sans 글꼴, 시스템 강조색
 - `WaveView.kt`, `RingView.kt`, `GlyphViews.kt`(배터리·자물쇠) — 직접 그리는 작은 뷰
 - androidx 의존성 없음 (프레임워크 API만 사용)
+- 화면 글자는 전부 `res/values*/strings.xml` (기본 영어, ko·ja·zh). 글자를 추가하면 4개 파일 모두에 넣을 것
+- 상태바 창이 화면 위쪽(Pixel 8 Pro에서 151px)의 터치를 먼저 가져가서 작은 섬은 직접 눌리지 않음
+  → COMPACT·EVENT일 때 섬 창을 상태바 아래로 24dp 투명하게 늘려 그 부분으로 조작 (`touchReach`)
+- Android 17 시계 타이머는 MetricStyle이라 남은 시간이 `android.metrics`에만 있음 (`readMetric`)
 
 ## 빌드·설치
-- AGP 8.10.1, Kotlin 2.0.21, compileSdk/targetSdk 36, minSdk 30. Gradle wrapper가 없음 → 로컬에서는 `gradle wrapper --gradle-version 8.11.1`로 만들거나 Android Studio로 열기.
+- AGP 8.10.1, Kotlin 2.0.21, compileSdk/targetSdk 36, minSdk 30. Gradle wrapper가 없음.
+- 빌드는 로컬에서 하지 않음 (사용자 선호, 그리고 경로에 한글이 있어 AGP가 거부함).
+  커밋 → push → Actions 빌드 → `gh release download build-N -p PixelIsland.apk` → adb 설치.
 - 디버그 서명은 `app/debug.keystore` 고정 (덮어 설치 가능).
 - 설치: `adb install -r app/build/outputs/apk/debug/app-debug.apk`
 - GitHub Actions(`.github/workflows/build.yml`)가 push마다 APK를 빌드해 Releases(build-N)에 올리고, 릴리스 AAB도 만든다.

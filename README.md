@@ -1,41 +1,59 @@
 # Camera Island
 
-내가 고른 앱(카톡 등)의 알림을 Pixel 카메라 주변의 다이나믹 아일랜드 모양 섬에 띄우는 개인용 앱이에요.
+**English** | [한국어](README.ko.md) | [日本語](README.ja.md) | [中文](README.zh.md)
 
-## 설치 (PC에서 한 번)
-브라우저로 받아서 설치하면 Play 프로텍트가 알림 접근 권한 때문에 막아요. 그래서 PC에서 **adb**로 설치해요.
+An Android app that puts an iPhone-style Dynamic Island around the camera hole of a Pixel phone.
+Notifications from the apps you choose, the song that's playing, and ongoing tasks such as timers show up on the island.
+Made for the Pixel 8 Pro (Android 17). The app is available in English, Korean, Japanese and Chinese.
 
-1. **PC 준비**: [SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools)를 받아 압축을 풀어요.
-2. **APK 받기**: 이 저장소의 Releases에서 `PixelIsland.apk`를 받아 같은 폴더에 넣어요.
-3. **폰에서 USB 디버깅 켜기** (설치하는 동안만)
-   설정 → 휴대전화 정보 → 빌드 번호 7번 탭 → 설정 → 시스템 → 개발자 옵션 → USB 디버깅 켜기
-4. **USB로 연결**: 폰에 "USB 디버깅 허용?"이 뜨면 허용을 눌러요.
-5. **PC 터미널에서 실행** (platform-tools 폴더 안에서)
+## What it shows
+- New notifications from the apps you choose (for chat apps like KakaoTalk, the sender and the latest message)
+- Music that's playing: album art, title and a waveform. Expanded: playback position and controls
+- Ongoing tasks: timers, downloads, navigation and calls (including Android 17 timers)
+- Charging, low battery, silent / vibrate / sound, earphones connected
+- When two things are going on, the second one appears as a small circle next to the island
+
+Notifications blocked by Do Not Disturb, silent notifications, and notifications that arrive while the screen is off are not shown.
+The island hides during full-screen video and games, and in landscape.
+
+## Install
+Installing an APK downloaded in the browser is blocked by Play Protect because the app asks for notification access, so install it from a PC with **adb**.
+
+1. **Prepare the PC**: download [SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) and unzip it.
+2. **Get the APK**: download `PixelIsland.apk` from this repository's [Releases](https://github.com/kikicrew/PixelIsland/releases) into the same folder.
+3. **Turn on USB debugging** (only while installing):
+   Settings → About phone → tap Build number 7 times → Settings → System → Developer options → USB debugging
+4. **Connect over USB** and allow "Allow USB debugging?" on the phone.
+5. **Run in a terminal on the PC** (inside the platform-tools folder):
    ```
-   adb uninstall com.my.island
-   adb install PixelIsland.apk
+   adb install -r PixelIsland.apk
    ```
-   첫 줄은 예전에 브라우저로 설치한 버전을 지우는 명령이에요. 설치된 게 없다고 나와도 괜찮아요.
-   Windows에서는 `adb` 대신 `.\adb`로 입력하세요.
-6. 설치가 끝나면 **USB 디버깅과 개발자 옵션은 다시 꺼도 돼요.**
+   On Windows, type `.\adb` instead of `adb`.
+6. When it's done, you can turn USB debugging and developer options off again.
 
-## 처음 설정
-1. 앱을 열고 **① 알림 접근 허용** → Pixel Island 켜기
-2. **② 다른 앱 위에 표시 허용** → 켜기
-3. **알림 받을 앱**에서 원하는 앱을 체크해요.
-4. **테스트 알림 보내기**를 누르고 홈으로 나가면 3초 뒤 섬이 펼쳐져요.
+## First setup
+1. Open the app, tap **Allow** next to **Notification access**, and turn on Camera Island.
+2. Tap **Allow** next to **Display over other apps** and turn it on.
+3. Under **Apps to show**, turn on the apps you want.
+4. Tap **Send a test notification**, go to the home screen, and the card appears on the island 3 seconds later.
 
-## 조작
-- 탭: 해당 앱 열기
-- 길게 누르기: 펼치기 (음악·타이머 등은 상세 화면, 알림은 전체 내용)
-- 위로 밀기 / 바깥 누르기: 접기·닫기
+## Gestures
+The island sits inside the status bar, and Android gives touches there to the status bar.
+So while the island is showing something, **touch just below it**.
 
-## 표시되는 것
-- 고른 앱의 새 알림 (카톡 같은 대화형 알림은 보낸 사람과 마지막 메시지)
-- 음악 재생 중: 앨범아트와 파형, 펼치면 재생 위치와 버튼
-- 타이머·다운로드·내비·통화처럼 진행 중인 작업
-- 충전 시작, 배터리 부족, 무음·진동·소리 전환, 이어폰 연결
-- 두 가지가 동시에 진행되면 두 번째는 섬 옆 작은 원으로
+- Tap: open the app
+- Long press / pull down: expand (music and timers show details, notifications show the full text)
+- Swipe up / tap outside: collapse
+- Swipe left or right: swap the two items
 
-방해 금지 모드에서 막힌 알림, 조용히 오는 알림, 화면이 꺼져 있을 때 온 알림은 섬에 띄우지 않아요.
-전체화면 영상·게임과 가로 화면에서는 섬이 숨어요.
+## Privacy
+Notification content is used only on your phone while it is shown on the island. It is never stored or sent anywhere, and the app has no internet permission. See [PRIVACY.md](PRIVACY.md).
+
+## Build
+GitHub Actions builds the APK on every push and publishes it to Releases (`build-N`).
+To build locally, open the project in Android Studio (AGP 8.10, Kotlin 2.0, compileSdk 36, minSdk 30, no AndroidX).
+The Android build tools reject project paths that contain non-ASCII characters on Windows.
+
+## License
+[PolyForm Noncommercial 1.0.0](LICENSE): free for personal, study, research, and other noncommercial use.
+Commercial use is not allowed.

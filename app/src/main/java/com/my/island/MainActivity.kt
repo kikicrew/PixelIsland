@@ -106,6 +106,16 @@ class MainActivity : Activity() {
             }
         })
         root.addView(Switch(this).apply {
+            text = "음악 섬에 노래 제목·가수 표시"
+            textSize = 16f
+            isChecked = Prefs.musicText(this@MainActivity)
+            setPadding(0, pad / 2, 0, pad / 2)
+            setOnCheckedChangeListener { _, on ->
+                Prefs.setMusicText(this@MainActivity, on)
+                NotiListener.instance?.applySettings()
+            }
+        })
+        root.addView(Switch(this).apply {
             text = "타이머·다운로드·내비·통화 표시"
             textSize = 16f
             isChecked = Prefs.activities(this@MainActivity)

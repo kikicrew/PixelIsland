@@ -72,6 +72,14 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
             if (!animating) settle(shape)
         }
 
+    /** 음악 재생 중 작은 섬에 노래 제목·가수 표시 */
+    var musicText = true
+        set(v) {
+            if (field == v) return
+            field = v
+            if (!animating) refresh()
+        }
+
     /** 평소 섬 크기(px). 0이면 카메라 크기에 자동으로 맞춤 */
     var customW = 0
         set(v) {
@@ -111,7 +119,21 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private fun camH() = hole.height() + ringPad * 2
     /** 평소 섬 높이: 직접 정한 값, 없으면 카메라에 맞춤 */
     private fun idleH() = if (customH > 0) max(customH, dpi(8)) else camH()
-    private fun compactW() = min(screenW - dpi(24), max(camW() + dpi(46) * 2, idleW() + dpi(40)))
+    private fun baseCompactW() = min(screenW - dpi(24), max(camW() + dpi(46) * 2, idleW() + dpi(40)))
+
+    /** 작은 섬 너비. 음악이면 노래 제목·가수가 들어갈 만큼 (화면 폭 안에서) 늘어남 */
+    private fun compactW(): Int {
+        val base = baseCompactW()
+        val p = primary() as? MediaState ?: return base
+        if (!musicText) return base
+        val lead = max(dpi(14), idleH() - dpi(8))
+        val titleW = cTitle.paint.measureText(p.title).roundToInt()
+        val artistW = if (p.artist.isEmpty()) 0 else cArtist.paint.measureText(p.artist).roundToInt()
+        val left = dpi(4) + ringPad + lead + dpi(8) + titleW + dpi(10)
+        val right = dpi(10) + artistW + dpi(8) + dpi(22) + dpi(10) + ringPad
+        val want = camW() + max(left, right) * 2
+        return min(screenW - dpi(24), max(base, want))
+    }
     private fun eventW() = min(screenW - dpi(24), max(camW() + dpi(84) * 2, idleW() + dpi(80)))
     private fun expW() = min(screenW - dpi(20), dpi(440))
     /** 섬은 항상 카메라 중심에 맞춰 위아래로 놓임 */
@@ -142,6 +164,8 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private val cLead = ImageView(ctx)
     private val cWave = WaveView(ctx)
     private val cText = TextView(ctx)
+    private val cTitle = TextView(ctx)
+    private val cArtist = TextView(ctx)
 
     // 시스템 이벤트
     private val eventView = LinearLayout(ctx)
@@ -463,6 +487,8 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
             sizeFor(shape).h.roundToInt() != curH.roundToInt()
         ) {
             transition(shape, force = true)          // 내용 길이가 바뀌면 크기만 다시 맞춤
+        } else if (!animating && shape == Shape.COMPACT && compactW() != curW.roundToInt()) {
+            transition(shape, force = true)          // 곡이 바뀌어 제목 길이가 달라지면 너비를 부드럽게 맞춤
         }
         updateBubble()
     }
@@ -781,7 +807,22 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         compactView.alpha = 0f
         cLead.scaleType = ImageView.ScaleType.CENTER_CROP
         compactView.addView(cLead, LinearLayout.LayoutParams(dpi(24), dpi(24)))
+        // 노래 제목: 카메라 왼쪽. 길면 흐르듯 지나감
+        cTitle.setTextColor(Color.WHITE)
+        cTitle.textSize = 13f
+        cTitle.typeface = PixelStyle.text(500)
+        cTitle.setSingleLine(true)
+        cTitle.ellipsize = TextUtils.TruncateAt.MARQUEE
+        cTitle.marqueeRepeatLimit = -1
+        cTitle.isSelected = true
+        compactView.addView(cTitle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dpi(8) })
         compactView.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+        // 가수: 카메라 오른쪽
+        cArtist.textSize = 12f
+        cArtist.typeface = PixelStyle.text(400)
+        cArtist.setSingleLine(true)
+        cArtist.ellipsize = TextUtils.TruncateAt.END
+        compactView.addView(cArtist, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dpi(8) })
         compactView.addView(cWave, LinearLayout.LayoutParams(dpi(22), dpi(16)))
         cText.setTextColor(Color.WHITE)
         cText.textSize = 13f
@@ -957,10 +998,28 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
                 rounded(cLead, dp(6f))
                 cWave.visibility = View.VISIBLE
                 cText.visibility = View.GONE
+                // 제목·가수가 들어갈 자리 계산 (카메라 양쪽)
+                val w = compactW()
+                compactView.layoutParams = (compactView.layoutParams as FrameLayout.LayoutParams).apply { width = w }
+                val side = (w - camW()) / 2
+                val lead = max(dpi(14), idleH() - dpi(8))
+                val titleMax = side - (dpi(4) + ringPad) - lead - dpi(8) - dpi(10)
+                val artistMax = side - dpi(10) - dpi(8) - dpi(22) - (dpi(10) + ringPad)
+                if (cTitle.text.toString() != p.title) cTitle.text = p.title
+                cTitle.maxWidth = max(0, titleMax)
+                cTitle.visibility = if (musicText && titleMax >= dpi(24)) View.VISIBLE else View.GONE
+                cTitle.isSelected = true
+                cArtist.text = p.artist
+                cArtist.setTextColor(withAlpha(p.accent, 0xDD))
+                cArtist.maxWidth = max(0, artistMax)
+                cArtist.visibility = if (musicText && p.artist.isNotEmpty() && artistMax >= dpi(24)) View.VISIBLE else View.GONE
                 cWave.color = p.accent
                 cWave.playing = p.playing && shape == Shape.COMPACT
             }
             is ActivityState -> {
+                compactView.layoutParams = (compactView.layoutParams as FrameLayout.LayoutParams).apply { width = compactW() }
+                cTitle.visibility = View.GONE
+                cArtist.visibility = View.GONE
                 cLead.setImageDrawable(p.icon)
                 oval(cLead)
                 cWave.visibility = View.GONE
@@ -1163,9 +1222,9 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
                     ring.progress = x.progress
                 }
             }
+            place()                                                    // 섬 너비가 바뀌면 원 위치도 따라감
+            if (bp.x + bp.width > screenW - dpi(2)) { hideItem(); return } // 화면 밖이면 생략
             if (!added) {
-                place()
-                if (bp.x + bp.width > screenW - dpi(2)) return          // 화면 밖이면 생략
                 try { wm.addView(this, bp); added = true } catch (_: Exception) { return }
             }
             if (!shown) {

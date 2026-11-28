@@ -63,6 +63,10 @@ object Prefs {
     fun idleHdp(ctx: Context) = sp(ctx).getInt("idleH", 0)
     fun setIdleHdp(ctx: Context, v: Int) = sp(ctx).edit().putInt("idleH", v).apply()
 
+    /** 음악 재생 중 작은 섬에 노래 제목·가수 표시 */
+    fun musicText(ctx: Context) = sp(ctx).getBoolean("musicText", true)
+    fun setMusicText(ctx: Context, on: Boolean) = sp(ctx).edit().putBoolean("musicText", on).apply()
+
     fun durationMs(ctx: Context) = sp(ctx).getLong("duration", 4000L)
     fun setDurationMs(ctx: Context, ms: Long) = sp(ctx).edit().putLong("duration", ms).apply()
 }

@@ -3,8 +3,15 @@ package com.my.island
 import android.app.ActivityOptions
 import android.app.Notification
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.BatteryManager
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.media.MediaMetadata
@@ -57,6 +64,159 @@ class NotiListener : NotificationListenerService() {
             watch(msm.getActiveSessions(cn))
         } catch (_: Exception) {
         }
+        // 이미 떠 있는 진행 중 알림(타이머 등) 불러오기
+        try { activeNotifications?.forEach { trackActivity(it) } } catch (_: Exception) {}
+        startEvents()
+    }
+
+    // ======================= 진행 중 작업 (타이머·다운로드·내비·통화) =======================
+
+    private val shownActivities = HashSet<String>()
+
+    /** 진행 중인 작업이면 섬에 등록하고 true */
+    private fun trackActivity(sbn: StatusBarNotification): Boolean {
+        val n = sbn.notification ?: return false
+        if (!sbn.isOngoing) return false
+        if (sbn.packageName == packageName) return false
+        if (sbn.packageName == "android" || sbn.packageName == "com.android.systemui") return false
+        val ex = n.extras ?: return false
+        if (ex.containsKey(Notification.EXTRA_MEDIA_SESSION)) return false
+
+        val max = ex.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
+        val indet = ex.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
+        val chrono = ex.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false)
+        val promoted = PROMOTED_FLAG != 0 && (n.flags and PROMOTED_FLAG) != 0
+        val cat = n.category
+        val looksLive = max > 0 || indet || chrono || promoted ||
+            cat == Notification.CATEGORY_NAVIGATION || cat == Notification.CATEGORY_CALL ||
+            cat == Notification.CATEGORY_STOPWATCH || cat == Notification.CATEGORY_PROGRESS
+        if (!looksLive) return false
+        if (!Prefs.enabled(this) || !Prefs.activities(this)) return true   // 진행 중이지만 표시 꺼짐
+
+        val progress = if (max > 0) (ex.getInt(Notification.EXTRA_PROGRESS, 0) * 100 / max).coerceIn(0, 100) else -1
+        val countDown = ex.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false)
+        val accent = when {
+            cat == Notification.CATEGORY_CALL -> Color.parseColor("#34C759")
+            chrono -> Color.parseColor("#FF9F0A")
+            n.color != 0 && n.color != Notification.COLOR_DEFAULT -> brighten(n.color)
+            else -> Color.parseColor("#34C759")
+        }
+        val a = ActivityState(
+            key = sbn.key,
+            pkg = sbn.packageName,
+            icon = appIcon(sbn.packageName),
+            title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: appLabel(sbn.packageName),
+            text = ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: "",
+            progress = progress,
+            indeterminate = indet,
+            chronoBase = if (chrono) n.`when` else null,
+            countDown = countDown,
+            shortText = shortCritical(n),
+            accent = accent,
+            open = n.contentIntent,
+        )
+        shownActivities.add(sbn.key)
+        val isl = ensureIsland() ?: return true
+        isl.post { isl.setActivity(a) }
+        return true
+    }
+
+    private fun untrackActivity(key: String) {
+        if (!shownActivities.remove(key)) return
+        val isl = island ?: return
+        isl.post { isl.removeActivity(key) }
+    }
+
+    /** Android 16의 상태바 칩 글자 */
+    private fun shortCritical(n: Notification): String? =
+        try { n.javaClass.getMethod("getShortCriticalText").invoke(n)?.toString() } catch (_: Exception) { null }
+
+    /** 검은 섬 위에서 잘 보이게 밝게 */
+    private fun brighten(c: Int): Int {
+        val hsv = FloatArray(3)
+        Color.colorToHSV(c, hsv)
+        hsv[2] = hsv[2].coerceAtLeast(0.85f)
+        hsv[1] = hsv[1].coerceAtMost(0.85f)
+        return Color.HSVToColor(hsv)
+    }
+
+    // ======================= 시스템 이벤트 (충전·무음·이어폰) =======================
+
+    private var eventsOn = false
+    private var audioReady = false
+    private val systemReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            if (isInitialStickyBroadcast) return
+            if (!Prefs.enabled(this@NotiListener) || !Prefs.events(this@NotiListener)) return
+            when (i.action) {
+                Intent.ACTION_POWER_CONNECTED -> {
+                    val level = batteryLevel()
+                    event(EventInfo("⚡ 충전 중", if (level >= 0) "$level%" else "", Color.parseColor("#34C759")))
+                }
+                Intent.ACTION_BATTERY_LOW -> {
+                    val level = batteryLevel()
+                    event(EventInfo("🪫 배터리 부족", if (level >= 0) "$level%" else "", Color.parseColor("#FF453A")))
+                }
+                AudioManager.RINGER_MODE_CHANGED_ACTION -> when (i.getIntExtra(AudioManager.EXTRA_RINGER_MODE, -1)) {
+                    AudioManager.RINGER_MODE_SILENT -> event(EventInfo("🔕 무음", "켜짐", Color.parseColor("#FF9F0A")))
+                    AudioManager.RINGER_MODE_VIBRATE -> event(EventInfo("📳 진동", "켜짐", Color.parseColor("#BF5AF2")))
+                    AudioManager.RINGER_MODE_NORMAL -> event(EventInfo("🔔 소리", "켜짐", Color.WHITE))
+                }
+            }
+        }
+    }
+
+    private val audioCallback = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) {
+            if (!audioReady) return           // 처음 등록할 때 이미 연결된 기기 목록은 무시
+            if (!Prefs.enabled(this@NotiListener) || !Prefs.events(this@NotiListener)) return
+            added.firstOrNull { isHeadset(it) }?.let { d ->
+                val name = d.productName?.toString()?.takeIf { it.isNotBlank() } ?: "이어폰"
+                event(EventInfo("🎧 $name", "연결됨", Color.parseColor("#0A84FF")))
+            }
+        }
+        override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) {
+            if (!Prefs.enabled(this@NotiListener) || !Prefs.events(this@NotiListener)) return
+            if (removed.any { isHeadset(it) }) event(EventInfo("🎧 이어폰", "연결 해제", Color.parseColor("#8E8E93")))
+        }
+    }
+
+    private fun isHeadset(d: AudioDeviceInfo): Boolean = d.isSink && when (d.type) {
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+        AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET -> true
+        else -> Build.VERSION.SDK_INT >= 31 && (d.type == AudioDeviceInfo.TYPE_BLE_HEADSET)
+    }
+
+    private fun batteryLevel(): Int {
+        val bm = getSystemService(BatteryManager::class.java)
+        return bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+    }
+
+    private fun event(e: EventInfo) {
+        val isl = ensureIsland() ?: return
+        isl.post { isl.event(e) }
+    }
+
+    private fun startEvents() {
+        if (eventsOn) return
+        eventsOn = true
+        val f = IntentFilter().apply {
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_BATTERY_LOW)
+            addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
+        }
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(systemReceiver, f, Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(systemReceiver, f)
+        audioReady = false
+        getSystemService(AudioManager::class.java).registerAudioDeviceCallback(audioCallback, main)
+        main.postDelayed({ audioReady = true }, 1500)
+    }
+
+    private fun stopEvents() {
+        if (!eventsOn) return
+        eventsOn = false
+        try { unregisterReceiver(systemReceiver) } catch (_: Exception) {}
+        try { getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(audioCallback) } catch (_: Exception) {}
     }
 
     private fun watch(list: List<MediaController>) {
@@ -156,9 +316,15 @@ class NotiListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         instance = null
-        stopMedia()
+        stopAll()
         island?.detach()
         island = null
+    }
+
+    private fun stopAll() {
+        stopMedia()
+        stopEvents()
+        shownActivities.clear()
     }
 
     private fun stopMedia() {
@@ -168,18 +334,32 @@ class NotiListener : NotificationListenerService() {
         main.removeCallbacks(clearPaused)
     }
 
-    /** 음악 표시 설정을 바꿨을 때 */
-    fun refreshMedia() = pushMedia()
+    /** 음악·진행 작업 표시 설정을 바꿨을 때 */
+    fun refreshMedia() {
+        pushMedia()
+        val isl = island
+        if (isl != null && !(Prefs.enabled(this) && Prefs.activities(this))) {
+            shownActivities.toList().forEach { untrackActivity(it) }
+        } else {
+            try { activeNotifications?.forEach { trackActivity(it) } } catch (_: Exception) {}
+        }
+    }
 
     override fun onDestroy() {
         instance = null
-        stopMedia()
+        stopAll()
         island?.detach()
         island = null
         super.onDestroy()
     }
 
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        untrackActivity(sbn.key)
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        if (trackActivity(sbn)) return
+        if (shownActivities.contains(sbn.key)) untrackActivity(sbn.key)   // 진행이 끝난 알림
         if (!Prefs.enabled(this)) return
         val pkg = sbn.packageName
         if (pkg != packageName && pkg !in Prefs.selected(this)) return
@@ -252,6 +432,10 @@ class NotiListener : NotificationListenerService() {
 
     companion object {
         @Volatile var instance: NotiListener? = null
+
+        /** Notification.FLAG_PROMOTED_ONGOING (Android 16+), 없으면 0 */
+        private val PROMOTED_FLAG: Int =
+            try { Notification::class.java.getField("FLAG_PROMOTED_ONGOING").getInt(null) } catch (_: Exception) { 0 }
 
         fun isGranted(ctx: Context): Boolean {
             val nm = ctx.getSystemService(android.app.NotificationManager::class.java)

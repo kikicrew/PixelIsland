@@ -26,6 +26,12 @@ object Prefs {
     fun music(ctx: Context) = sp(ctx).getBoolean("music", true)
     fun setMusic(ctx: Context, on: Boolean) = sp(ctx).edit().putBoolean("music", on).apply()
 
+    fun activities(ctx: Context) = sp(ctx).getBoolean("activities", true)
+    fun setActivities(ctx: Context, on: Boolean) = sp(ctx).edit().putBoolean("activities", on).apply()
+
+    fun events(ctx: Context) = sp(ctx).getBoolean("events", true)
+    fun setEvents(ctx: Context, on: Boolean) = sp(ctx).edit().putBoolean("events", on).apply()
+
     fun durationMs(ctx: Context) = sp(ctx).getLong("duration", 4000L)
     fun setDurationMs(ctx: Context, ms: Long) = sp(ctx).edit().putLong("duration", ms).apply()
 }

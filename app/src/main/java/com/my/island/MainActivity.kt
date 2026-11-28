@@ -96,6 +96,23 @@ class MainActivity : Activity() {
             }
         })
         root.addView(Switch(this).apply {
+            text = "타이머·다운로드·내비·통화 표시"
+            textSize = 16f
+            isChecked = Prefs.activities(this@MainActivity)
+            setPadding(0, pad / 2, 0, pad / 2)
+            setOnCheckedChangeListener { _, on ->
+                Prefs.setActivities(this@MainActivity, on)
+                NotiListener.instance?.refreshMedia()
+            }
+        })
+        root.addView(Switch(this).apply {
+            text = "충전·무음·이어폰 연결 표시"
+            textSize = 16f
+            isChecked = Prefs.events(this@MainActivity)
+            setPadding(0, pad / 2, 0, pad / 2)
+            setOnCheckedChangeListener { _, on -> Prefs.setEvents(this@MainActivity, on) }
+        })
+        root.addView(Switch(this).apply {
             text = "알림이 없을 때도 작은 섬 보이기"
             textSize = 16f
             isChecked = Prefs.idlePill(this@MainActivity)

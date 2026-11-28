@@ -6,16 +6,18 @@ import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
-import android.graphics.Bitmap
+import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.Typeface
-import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.media.session.MediaController
-import android.os.SystemClock
+import android.os.Build
 import android.text.TextUtils
 import android.view.GestureDetector
 import android.view.Gravity
@@ -24,6 +26,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.animation.LinearInterpolator
 import android.view.animation.OvershootInterpolator
@@ -41,51 +44,21 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** 섬에 표시할 알림 */
-data class IslandInfo(
-    val key: String,
-    val icon: Drawable?,
-    val title: String,
-    val text: String = "",
-    val trailing: String? = null,   // 앱 이름 등 오른쪽 위 작은 글자
-    val progress: Int = -1,
-    val onTap: (() -> Unit)? = null,
-)
-
-/** 재생 중인 음악 정보 */
-data class MediaState(
-    val title: String,
-    val artist: String,
-    val art: Bitmap?,
-    val appIcon: Drawable?,
-    val accent: Int,                 // 앨범아트에서 뽑은 색 (파형 색)
-    val playing: Boolean,
-    val durationMs: Long,
-    val positionMs: Long,
-    val positionAt: Long,            // positionMs를 잰 시각 (elapsedRealtime)
-    val speed: Float,
-    val controller: MediaController,
-    val open: PendingIntent?,
-) {
-    fun currentPosition(): Long {
-        if (!playing) return positionMs
-        val p = positionMs + ((SystemClock.elapsedRealtime() - positionAt) * speed).toLong()
-        return if (durationMs > 0) p.coerceIn(0, durationMs) else max(0, p)
-    }
-}
-
 /**
  * 카메라 구멍을 감싸는 다이나믹 아일랜드 (다른 앱 위에 표시 권한 필요)
  *
- *  IDLE    카메라를 감싸는 작은 링
- *  COMPACT 음악 재생 중: 왼쪽 앨범아트, 오른쪽 파형 (탭 = 앱 열기, 길게 = 펼치기)
- *  MEDIA   펼친 음악: 곡 정보, 재생 위치, 이전/재생/다음 (바깥 터치·위로 밀기 = 접기)
- *  ALERT   알림 카드 (탭 = 열기, 위로 밀기 = 닫기). 끝나면 이전 상태로 돌아감
+ *  IDLE      카메라를 감싸는 작은 링
+ *  COMPACT   진행 중인 것 1개: 왼쪽 그림 + 오른쪽 글자/파형 (탭 = 열기, 길게 = 펼치기)
+ *            2개 이상이면 두 번째는 섬 오른쪽에 떨어진 작은 원으로
+ *  EXPANDED  펼친 음악 또는 펼친 진행 작업 (바깥 터치·위로 밀기 = 접기)
+ *  ALERT     알림 카드 / EVENT 충전·무음·이어폰 표시. 끝나면 이전 상태로
+ *
+ *  전체화면(상태바 숨김)·가로 화면에서는 자동으로 숨음
  */
 @SuppressLint("ViewConstructor")
 class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(ctx) {
 
-    enum class Shape { IDLE, COMPACT, MEDIA, ALERT }
+    enum class Shape { IDLE, COMPACT, EXPANDED, ALERT, EVENT }
 
     private val density = ctx.resources.displayMetrics.density
     private fun dp(v: Float) = v * density
@@ -99,24 +72,29 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
             if (!animating) settle(shape)
         }
 
-    /** 알림이 없을 때도 링을 보여줄지 */
+    /** 아무것도 없을 때도 링을 보여줄지 */
     var idlePill = true
         set(v) {
             field = v
             if (!animating) settle(shape)
         }
 
-    // ---------- 크기 ----------
-    private val slack = dpi(10)
+    /** 눌렀을 때 PendingIntent 실행 (서비스가 처리) */
+    var pendingIntentSender: ((PendingIntent) -> Unit)? = null
+
+    // ======================= 크기 =======================
+    private val slack = dpi(12)
+    private val pressMargin = dpi(8)
     private var screenW = ctx.resources.displayMetrics.widthPixels
     private var hole = Rect(screenW / 2 - dpi(12), dpi(10), screenW / 2 + dpi(12), dpi(34))
     private fun idleW() = hole.width() + ringPad * 2
     private fun idleH() = hole.height() + ringPad * 2
-    private fun compactW() = min(screenW - dpi(24), idleW() + dpi(44) * 2)
+    private fun compactW() = min(screenW - dpi(24), idleW() + dpi(46) * 2)
+    private fun eventW() = min(screenW - dpi(24), idleW() + dpi(84) * 2)
     private fun expW() = min(screenW - dpi(20), dpi(440))
     private fun windowTop() = max(0, hole.top - ringPad)
 
-    private val params = WindowManager.LayoutParams(
+    private fun overlayParams(title: String) = WindowManager.LayoutParams(
         1, 1,
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -128,16 +106,24 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     ).apply {
         gravity = Gravity.TOP or Gravity.START
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-        title = "PixelIsland"
+        this.title = title
     }
+
+    private val params = overlayParams("PixelIsland")
 
     private val bg = GradientDrawable().apply { setColor(Color.BLACK) }
     private val card = FrameLayout(ctx)
 
-    // 작은 섬 (음악)
+    // 작은 섬
     private val compactView = LinearLayout(ctx)
-    private val cArt = ImageView(ctx)
+    private val cLead = ImageView(ctx)
     private val cWave = WaveView(ctx)
+    private val cText = TextView(ctx)
+
+    // 시스템 이벤트
+    private val eventView = LinearLayout(ctx)
+    private val eLabel = TextView(ctx)
+    private val eValue = TextView(ctx)
 
     // 알림 카드
     private val alertView = LinearLayout(ctx)
@@ -157,13 +143,28 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private val mBar = ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal)
     private val mPlay = ImageButton(ctx)
 
-    // ---------- 상태 ----------
+    // 펼친 진행 작업
+    private val actView = LinearLayout(ctx)
+    private val xIcon = ImageView(ctx)
+    private val xTitle = TextView(ctx)
+    private val xText = TextView(ctx)
+    private val xBig = TextView(ctx)
+    private val xBar = ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal)
+
+    private val allViews: List<View> get() = listOf(compactView, eventView, alertView, mediaView, actView)
+
+    // ======================= 상태 =======================
     private var shape = Shape.IDLE
     private var media: MediaState? = null
-    private var mediaOpen = false                 // 사용자가 길게 눌러 펼쳤는지
-    private var alertInfo: IslandInfo? = null
-    private val queue = ArrayDeque<Pair<IslandInfo, Long>>()
-    private val alertTimeout = Runnable { alertInfo = null; refresh() }
+    private val activities = LinkedHashMap<String, ActivityState>()
+    private var openKey: String? = null
+    private var pop: Any? = null                  // 지금 보이는 IslandInfo 또는 EventInfo
+    private val queue = ArrayDeque<Pair<Any, Long>>()
+    private val popTimeout = Runnable { pop = null; refresh() }
+
+    private var hiddenFullscreen = false
+    private var landscape = false
+    private val hidden: Boolean get() = hiddenFullscreen || landscape
 
     private var animating = false
     private var anim: ValueAnimator? = null
@@ -171,34 +172,33 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private var curH = 0f
     private var curR = 0f
     private var winX = 0
-    private var winW = 0
 
-    // ---------- 누르는 느낌 ----------
+    private val ticker = object : Runnable {
+        override fun run() {
+            tick()
+            if (shape == Shape.COMPACT || shape == Shape.EXPANDED) postDelayed(this, 500)
+        }
+    }
+
+    // 누르는 느낌
     private var pressed = false
     private var pressAnim: ValueAnimator? = null
-    private val pressMargin = dpi(8)               // 커질 때 잘리지 않도록 창에 두는 여유
-    /** 길게 누르고 있으면 섬이 조금씩 커지며 '곧 펼쳐짐'을 알려줌 */
     private val holdGrow = Runnable {
         if (pressed && shape == Shape.COMPACT) animatePress(1.06f, 300L) { f -> easeInOut(f) }
     }
 
-    private val ticker = object : Runnable {
-        override fun run() {
-            if (shape == Shape.MEDIA) {
-                updatePosition()
-                postDelayed(this, 500)
-            }
-        }
-    }
+    // 떨어진 작은 원 (두 번째 진행 중인 것)
+    private val bubble = Bubble()
 
     private val gestures = GestureDetector(ctx, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent): Boolean = true
         override fun onSingleTapUp(e: MotionEvent): Boolean {
             if (shape != Shape.IDLE) performHapticFeedback(HapticFeedbackConstants.CONFIRM)
             when (shape) {
-                Shape.ALERT -> { alertInfo?.onTap?.invoke(); dismissAlert() }
-                Shape.COMPACT -> openPendingIntent(media?.open)
-                Shape.MEDIA -> { openPendingIntent(media?.open); mediaOpen = false; refresh() }
+                Shape.ALERT -> { (pop as? IslandInfo)?.onTap?.invoke(); dismissPop() }
+                Shape.EVENT -> dismissPop()
+                Shape.COMPACT -> open(primary())
+                Shape.EXPANDED -> { open(primary()); openKey = null; refresh() }
                 Shape.IDLE -> {}
             }
             return true
@@ -209,23 +209,20 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
                 pressed = false
                 removeCallbacks(holdGrow)
                 releasePress()
-                mediaOpen = true
+                openKey = primary()?.let { keyOf(it) }
                 refresh()
             }
         }
         override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
             if (velocityY > -600) return false
             when (shape) {
-                Shape.ALERT -> dismissAlert()
-                Shape.MEDIA -> { mediaOpen = false; refresh() }
+                Shape.ALERT, Shape.EVENT -> dismissPop()
+                Shape.EXPANDED -> { openKey = null; refresh() }
                 else -> return false
             }
             return true
         }
     })
-
-    /** 알림 카드를 탭했을 때 실행할 동작을 바깥에서 넘겨받음 (서비스가 PendingIntent 실행) */
-    var pendingIntentSender: ((PendingIntent) -> Unit)? = null
 
     init {
         clipChildren = false
@@ -233,79 +230,144 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         card.outlineProvider = ViewOutlineProvider.BACKGROUND
         card.clipToOutline = true
         buildCompact()
+        buildEvent()
         buildAlert()
         buildMedia()
+        buildActivity()
         addView(card, FrameLayout.LayoutParams(1, 1))
+
+        // 전체화면(상태바 숨김)이면 섬도 숨김
+        setOnApplyWindowInsetsListener { _, insets ->
+            val fs = !insets.isVisible(WindowInsets.Type.statusBars())
+            if (fs != hiddenFullscreen) {
+                hiddenFullscreen = fs
+                applyHidden()
+            }
+            insets
+        }
     }
 
     // ======================= 외부 API =======================
 
     fun attach() {
+        landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         readCutout()
         curW = idleW().toFloat(); curH = idleH().toFloat(); curR = curH / 2f
         settle(Shape.IDLE)
         wm.addView(this, params)
+        alpha = if (hidden) 0f else 1f
     }
 
     fun detach() {
         anim?.cancel()
-        removeCallbacks(alertTimeout)
+        removeCallbacks(popTimeout)
         removeCallbacks(ticker)
+        bubble.remove()
         try { wm.removeView(this) } catch (_: Exception) {}
     }
 
-    /** 알림 표시. 여러 개면 차례대로 */
-    fun alert(info: IslandInfo, durationMs: Long = 4000) {
-        queue.addLast(info to durationMs)
-        if (alertInfo == null) nextAlert()
-    }
+    /** 알림 카드. 여러 개면 차례대로 */
+    fun alert(info: IslandInfo, durationMs: Long = 4000) = enqueue(info, durationMs)
 
-    /** 음악 상태 갱신 (null = 재생 끝) */
+    /** 충전·무음·이어폰 같은 짧은 표시 */
+    fun event(info: EventInfo, durationMs: Long = 2200) = enqueue(info, durationMs)
+
+    /** 음악 상태 (null = 끝) */
     fun setMedia(m: MediaState?) {
         media = m
-        if (m == null) mediaOpen = false else bindMedia(m)
         refresh()
     }
 
-    // ======================= 상태 전환 =======================
-
-    private fun desired(): Shape = when {
-        alertInfo != null -> Shape.ALERT
-        media != null && mediaOpen -> Shape.MEDIA
-        media != null -> Shape.COMPACT
-        else -> Shape.IDLE
+    /** 진행 중인 작업 추가·갱신 */
+    fun setActivity(a: ActivityState) {
+        activities.remove(a.key)
+        activities[a.key] = a
+        refresh()
     }
 
-    private fun refresh() {
-        val target = desired()
-        if (target != shape) transition(target)
-    }
-
-    private fun nextAlert() {
-        val n = queue.removeFirstOrNull() ?: return
-        alertInfo = n.first
-        bindAlert(n.first)
-        removeCallbacks(alertTimeout)
-        postDelayed(alertTimeout, n.second)
-        if (shape == Shape.ALERT) {
-            // 이미 알림 카드면 내용만 바꾸고 크기를 다시 맞춤
-            transition(Shape.ALERT, force = true)
-        } else {
+    fun removeActivity(key: String) {
+        if (activities.remove(key) != null) {
+            if (openKey == key) openKey = null
             refresh()
         }
     }
 
-    private fun dismissAlert() {
-        removeCallbacks(alertTimeout)
-        alertInfo = null
+    // ======================= 무엇을 보여줄지 =======================
+
+    /** 우선순위: 재생 중인 음악 > 최근 갱신된 작업 > 일시정지된 음악 */
+    private fun items(): List<Any> {
+        val list = mutableListOf<Any>()
+        val m = media
+        val acts = activities.values.reversed()
+        if (m != null && m.playing) {
+            list.add(m); list.addAll(acts)
+        } else {
+            list.addAll(acts); if (m != null) list.add(m)
+        }
+        return list
+    }
+
+    private fun primary(): Any? = items().firstOrNull()
+    private fun secondary(): Any? = items().getOrNull(1)
+    private fun keyOf(x: Any): String = if (x is ActivityState) x.key else "media"
+
+    private fun desired(): Shape {
+        val p = primary()
+        return when {
+            pop is IslandInfo -> Shape.ALERT
+            pop is EventInfo -> Shape.EVENT
+            p != null && openKey == keyOf(p) -> Shape.EXPANDED
+            p != null -> Shape.COMPACT
+            else -> Shape.IDLE
+        }
+    }
+
+    private fun enqueue(item: Any, ms: Long) {
+        if (hidden) return                         // 전체화면에서는 시스템 알림만
+        queue.addLast(item to ms)
+        if (pop == null) nextPop()
+    }
+
+    private fun nextPop() {
+        val n = queue.removeFirstOrNull() ?: return
+        val sameKind = (pop is IslandInfo && n.first is IslandInfo)
+        pop = n.first
+        when (val x = n.first) {
+            is IslandInfo -> bindAlert(x)
+            is EventInfo -> bindEvent(x)
+        }
+        removeCallbacks(popTimeout)
+        postDelayed(popTimeout, n.second)
+        if (sameKind && shape == Shape.ALERT) transition(Shape.ALERT, force = true) else refresh()
+    }
+
+    private fun dismissPop() {
+        removeCallbacks(popTimeout)
+        pop = null
         refresh()
+    }
+
+    private fun refresh() {
+        val p = primary()
+        if (openKey != null && (p == null || keyOf(p) != openKey)) openKey = null
+        if (p != null) { bindCompact(p); bindExpanded(p) }
+        val target = desired()
+        if (target != shape) {
+            transition(target)
+        } else if (!animating && shape == Shape.EXPANDED &&
+            sizeFor(shape).h.roundToInt() != curH.roundToInt()
+        ) {
+            transition(shape, force = true)          // 내용 길이가 바뀌면 크기만 다시 맞춤
+        }
+        updateBubble()
     }
 
     private fun contentFor(s: Shape): View? = when (s) {
         Shape.IDLE -> null
         Shape.COMPACT -> compactView
-        Shape.MEDIA -> mediaView
+        Shape.EVENT -> eventView
         Shape.ALERT -> alertView
+        Shape.EXPANDED -> if (primary() is MediaState) mediaView else actView
     }
 
     private data class Size(val w: Float, val h: Float, val r: Float)
@@ -313,8 +375,12 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private fun sizeFor(s: Shape): Size = when (s) {
         Shape.IDLE -> Size(idleW().toFloat(), idleH().toFloat(), idleH() / 2f)
         Shape.COMPACT -> Size(compactW().toFloat(), idleH().toFloat(), idleH() / 2f)
-        Shape.MEDIA -> Size(expW().toFloat(), max(measure(mediaView), idleH() * 2).toFloat(), dp(40f))
+        Shape.EVENT -> Size(eventW().toFloat(), idleH().toFloat(), idleH() / 2f)
         Shape.ALERT -> Size(expW().toFloat(), max(measure(alertView), idleH() * 2).toFloat(), dp(32f))
+        Shape.EXPANDED -> {
+            val v = contentFor(s) ?: actView
+            Size(expW().toFloat(), max(measure(v), idleH() * 2).toFloat(), dp(40f))
+        }
     }
 
     private fun measure(v: View): Int {
@@ -325,12 +391,14 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         return v.measuredHeight
     }
 
+    // ======================= 모양 바꾸기 (젤리 + 흐림) =======================
+
     private fun transition(to: Shape, force: Boolean = false) {
         if (to == shape && !force) return
         val target = sizeFor(to)
         val growing = target.w * target.h > curW * curH
         val incoming = contentFor(to)
-        val views = listOf<View>(compactView, mediaView, alertView)
+        val views = allViews
         val startAlpha = views.associateWith { it.alpha }
         val startCardAlpha = card.alpha
         val fw = curW
@@ -338,12 +406,14 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         val fr = curR
         shape = to
 
-        // 창을 시작·끝 중 큰 크기(+여유)로 먼저 맞춤 → 애니메이션은 창 안에서만
         setWindow(max(fw, target.w).roundToInt() + slack * 2, max(fh, target.h).roundToInt() + slack, touchable = true)
-        incoming?.pivotX = (incoming?.layoutParams?.width ?: 0) / 2f
-        incoming?.pivotY = 0f
+        if (incoming != null) {
+            incoming.pivotX = (incoming.layoutParams?.width ?: 0) / 2f
+            incoming.pivotY = 0f
+        }
 
-        val ms = if (growing) 650L else 420L
+        val ms = if (growing) 760L else 480L
+        val blurMax = dp(10f)
         anim?.cancel()
         animating = true
         anim = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -352,28 +422,31 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
             addUpdateListener {
                 val f = it.animatedValue as Float
                 val t = f * ms / 1000f
-                val k = if (growing) springOut(t) else criticallyDamped(t)
-                curW = fw + (target.w - fw) * k
-                curH = fh + (target.h - fh) * k
-                curR = fr + (target.r - fr) * k.coerceIn(0f, 1f)
+                // 가로·세로를 서로 다른 스프링으로 움직여 젤리처럼 늘어나는 느낌
+                val kw = if (growing) spring(t, 0.70, 0.40) else damped(t, 0.30)
+                val kh = if (growing) spring(t, 0.60, 0.50) else damped(t, 0.38)
+                curW = fw + (target.w - fw) * kw
+                curH = fh + (target.h - fh) * kh
+                curR = fr + (target.r - fr) * kh.coerceIn(0f, 1f)
                 setCard()
 
                 for (v in views) {
                     val a0 = startAlpha[v] ?: 0f
                     if (v === incoming) {
-                        val c = ((f - 0.35f) / 0.35f).coerceIn(0f, 1f)
+                        val c = ((f - 0.32f) / 0.38f).coerceIn(0f, 1f)
                         v.alpha = a0 + (1f - a0) * c
                         v.scaleX = 0.94f + 0.06f * c
                         v.scaleY = 0.94f + 0.06f * c
-                    } else {
-                        v.alpha = a0 * (1f - (f / 0.25f).coerceIn(0f, 1f))
+                        blur(v, (1f - c) * blurMax)
+                    } else if (a0 > 0f) {
+                        val o = (f / 0.25f).coerceIn(0f, 1f)
+                        v.alpha = a0 * (1f - o)
+                        blur(v, o * blurMax)
                     }
                 }
                 if (!idlePill) {
-                    card.alpha = when {
-                        to == Shape.IDLE -> startCardAlpha * (1f - ((f - 0.6f) / 0.4f).coerceIn(0f, 1f))
-                        else -> max(startCardAlpha, (f / 0.12f).coerceIn(0f, 1f))
-                    }
+                    card.alpha = if (to == Shape.IDLE) startCardAlpha * (1f - ((f - 0.6f) / 0.4f).coerceIn(0f, 1f))
+                    else max(startCardAlpha, (f / 0.12f).coerceIn(0f, 1f))
                 }
             }
             addListener(object : AnimatorListenerAdapter() {
@@ -383,43 +456,51 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
                     animating = false
                     if (cancelled) return
                     settle(to)
-                    if (to != Shape.ALERT && alertInfo == null && queue.isNotEmpty()) {
-                        postDelayed({ if (alertInfo == null) nextAlert() }, 120)
-                    }
+                    if (pop == null && queue.isNotEmpty()) postDelayed({ if (pop == null) nextPop() }, 120)
                 }
             })
             start()
         }
 
         removeCallbacks(ticker)
-        if (to == Shape.MEDIA) { updatePosition(); postDelayed(ticker, 500) }
+        if (to == Shape.COMPACT || to == Shape.EXPANDED) { tick(); postDelayed(ticker, 500) }
+        updateBubble()
     }
 
-    /** 애니메이션이 끝난 뒤: 창을 딱 맞는 크기로 줄이고 터치 영역 정리 */
+    private fun blur(v: View, r: Float) {
+        if (Build.VERSION.SDK_INT < 31) return
+        v.setRenderEffect(if (r < 0.5f || v.alpha <= 0f) null else RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP))
+    }
+
+    /** 애니메이션이 끝난 뒤: 창을 딱 맞는 크기로 줄이고 정리 */
     private fun settle(s: Shape) {
         val size = sizeFor(s)
         curW = size.w; curH = size.h; curR = size.r
-        for (v in listOf<View>(compactView, mediaView, alertView)) {
-            val on = v === contentFor(s)
-            v.alpha = if (on) 1f else 0f
+        val on = contentFor(s)
+        for (v in allViews) {
+            v.alpha = if (v === on) 1f else 0f
             v.scaleX = 1f; v.scaleY = 1f
+            blur(v, 0f)
         }
         card.alpha = if (s == Shape.IDLE && !idlePill) 0f else 1f
-        cWave.playing = media?.playing == true && s == Shape.COMPACT
-        mWave.playing = media?.playing == true && s == Shape.MEDIA
-        val m = if (s == Shape.IDLE) 0 else pressMargin
-        setWindow(size.w.roundToInt() + m * 2, size.h.roundToInt() + m, touchable = s != Shape.IDLE, watchOutside = s == Shape.MEDIA)
+        val m = media
+        cWave.playing = m != null && m.playing && s == Shape.COMPACT && primary() is MediaState
+        mWave.playing = m != null && m.playing && s == Shape.EXPANDED
+        val margin = if (s == Shape.IDLE) 0 else pressMargin
+        setWindow(size.w.roundToInt() + margin * 2, size.h.roundToInt() + margin,
+            touchable = s != Shape.IDLE, watchOutside = s == Shape.EXPANDED)
+        updateBubble()
     }
 
     private fun setWindow(w: Int, h: Int, touchable: Boolean, watchOutside: Boolean = false) {
-        winW = min(screenW, w)
+        val winW = min(screenW, w)
         winX = (hole.centerX() - winW / 2).coerceIn(0, max(0, screenW - winW))
         params.x = winX
         params.y = windowTop()
         params.width = winW
         params.height = max(1, h)
         var f = params.flags
-        f = if (touchable) f and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        f = if (touchable && !hidden) f and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
         else f or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         f = if (watchOutside) f or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
         else f and WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH.inv()
@@ -442,6 +523,29 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         card.invalidateOutline()
     }
 
+    // ======================= 전체화면·가로 =======================
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        landscape = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
+        readCutout()
+        applyHidden()
+    }
+
+    private fun applyHidden() {
+        animate().cancel()
+        animate().alpha(if (hidden) 0f else 1f).setDuration(if (hidden) 150L else 260L).start()
+        if (hidden) {
+            queue.clear()
+            removeCallbacks(popTimeout)
+            pop = null
+            openKey = null
+            refresh()
+        }
+        if (!animating) settle(shape)
+        updateBubble()
+    }
+
     // ======================= 화면 구성 =======================
 
     private fun readCutout() {
@@ -451,21 +555,26 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         hole = if (cut != null && !cut.isEmpty) Rect(cut)
         else Rect(screenW / 2 - dpi(12), dpi(10), screenW / 2 + dpi(12), dpi(34))
 
-        // 작은 섬: 높이 = 링 높이, 앨범아트는 그 안에 꽉 차게
-        (compactView.layoutParams as FrameLayout.LayoutParams).apply { width = compactW(); height = idleH() }
-        compactView.layoutParams = compactView.layoutParams
-        val art = max(dpi(14), idleH() - dpi(8))
-        cArt.layoutParams = LinearLayout.LayoutParams(art, art)
-        cWave.layoutParams = LinearLayout.LayoutParams(dpi(22), max(dpi(10), idleH() - dpi(14)))
+        val ih = idleH()
+        compactView.layoutParams = (compactView.layoutParams as FrameLayout.LayoutParams).apply { width = compactW(); height = ih }
+        eventView.layoutParams = (eventView.layoutParams as FrameLayout.LayoutParams).apply { width = eventW(); height = ih }
+        val lead = max(dpi(14), ih - dpi(8))
+        cLead.layoutParams = LinearLayout.LayoutParams(lead, lead)
+        cWave.layoutParams = LinearLayout.LayoutParams(dpi(22), max(dpi(10), ih - dpi(14)))
         compactView.setPadding(dpi(4) + ringPad, 0, dpi(10) + ringPad, 0)
+        eventView.setPadding(dpi(12) + ringPad, 0, dpi(12) + ringPad, 0)
+        val side = (eventW() - idleW()) / 2 - dpi(16)
+        eLabel.maxWidth = side
+        eValue.maxWidth = side
+        cText.maxWidth = (compactW() - idleW()) / 2 - dpi(10)
 
-        // 펼친 카드: 내용은 카메라 아래부터
-        for (v in listOf(alertView, mediaView)) {
-            (v.layoutParams as FrameLayout.LayoutParams).width = expW()
-            v.layoutParams = v.layoutParams
+        for (v in listOf(alertView, mediaView, actView)) {
+            v.layoutParams = (v.layoutParams as FrameLayout.LayoutParams).apply { width = expW() }
         }
-        alertView.setPadding(dpi(16), idleH() + dpi(6), dpi(16), dpi(16))
-        mediaView.setPadding(dpi(18), idleH() + dpi(6), dpi(18), dpi(12))
+        alertView.setPadding(dpi(16), ih + dpi(6), dpi(16), dpi(16))
+        mediaView.setPadding(dpi(18), ih + dpi(6), dpi(18), dpi(12))
+        actView.setPadding(dpi(18), ih + dpi(6), dpi(18), dpi(16))
+        bubble.place()
     }
 
     private fun rounded(v: View, r: Float) {
@@ -475,36 +584,71 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
             }
         }
         v.clipToOutline = true
+        v.invalidateOutline()
+    }
+
+    private fun oval(v: View) {
+        v.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setOval(0, 0, view.width, view.height)
+            }
+        }
+        v.clipToOutline = true
+        v.invalidateOutline()
     }
 
     private fun topCenter(w: Int, h: Int) = FrameLayout.LayoutParams(w, h).apply {
         gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
     }
 
+    private fun styleTitle(t: TextView) {
+        t.setTextColor(Color.WHITE)
+        t.textSize = 15f
+        t.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        t.maxLines = 1
+        t.ellipsize = TextUtils.TruncateAt.END
+    }
+
     private fun buildCompact() {
         compactView.orientation = LinearLayout.HORIZONTAL
         compactView.gravity = Gravity.CENTER_VERTICAL
         compactView.alpha = 0f
-        cArt.scaleType = ImageView.ScaleType.CENTER_CROP
-        rounded(cArt, dp(6f))
-        compactView.addView(cArt, LinearLayout.LayoutParams(dpi(24), dpi(24)))
+        cLead.scaleType = ImageView.ScaleType.CENTER_CROP
+        compactView.addView(cLead, LinearLayout.LayoutParams(dpi(24), dpi(24)))
         compactView.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
         compactView.addView(cWave, LinearLayout.LayoutParams(dpi(22), dpi(16)))
+        cText.setTextColor(Color.WHITE)
+        cText.textSize = 13f
+        cText.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        cText.maxLines = 1
+        cText.ellipsize = TextUtils.TruncateAt.END
+        compactView.addView(cText)
         card.addView(compactView, topCenter(dpi(200), dpi(30)))
+    }
+
+    private fun buildEvent() {
+        eventView.orientation = LinearLayout.HORIZONTAL
+        eventView.gravity = Gravity.CENTER_VERTICAL
+        eventView.alpha = 0f
+        for (t in listOf(eLabel, eValue)) {
+            t.textSize = 13f
+            t.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            t.maxLines = 1
+            t.ellipsize = TextUtils.TruncateAt.END
+        }
+        eLabel.setTextColor(Color.WHITE)
+        eventView.addView(eLabel)
+        eventView.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+        eventView.addView(eValue)
+        card.addView(eventView, topCenter(dpi(260), dpi(30)))
     }
 
     private fun buildAlert() {
         alertView.orientation = LinearLayout.HORIZONTAL
         alertView.gravity = Gravity.TOP
         alertView.alpha = 0f
-
         aIcon.scaleType = ImageView.ScaleType.CENTER_CROP
-        aIcon.outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: Outline) {
-                outline.setOval(0, 0, view.width, view.height)
-            }
-        }
-        aIcon.clipToOutline = true
+        oval(aIcon)
         alertView.addView(aIcon, LinearLayout.LayoutParams(dpi(40), dpi(40)))
 
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(12), 0, 0, 0) }
@@ -555,8 +699,8 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
             t.typeface = Typeface.MONOSPACE
         }
         mBar.max = 1000
-        mBar.progressTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
-        mBar.progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#3AFFFFFF"))
+        mBar.progressTintList = ColorStateList.valueOf(Color.WHITE)
+        mBar.progressBackgroundTintList = ColorStateList.valueOf(Color.parseColor("#3AFFFFFF"))
         bar.addView(mElapsed)
         bar.addView(mBar, LinearLayout.LayoutParams(0, dpi(4), 1f).apply { marginStart = dpi(8); marginEnd = dpi(8) })
         bar.addView(mRemain)
@@ -574,8 +718,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
                     MotionEvent.ACTION_DOWN ->
                         v.animate().scaleX(0.8f).scaleY(0.8f).setDuration(90).setInterpolator(null).start()
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
-                        v.animate().scaleX(1f).scaleY(1f).setDuration(320)
-                            .setInterpolator(OvershootInterpolator(3f)).start()
+                        v.animate().scaleX(1f).scaleY(1f).setDuration(320).setInterpolator(OvershootInterpolator(3f)).start()
                 }
                 false
             }
@@ -593,15 +736,82 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         card.addView(mediaView, topCenter(dpi(300), ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
-    private fun styleTitle(t: TextView) {
-        t.setTextColor(Color.WHITE)
-        t.textSize = 15f
-        t.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        t.maxLines = 1
-        t.ellipsize = TextUtils.TruncateAt.END
+    private fun buildActivity() {
+        actView.orientation = LinearLayout.VERTICAL
+        actView.alpha = 0f
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        xIcon.scaleType = ImageView.ScaleType.CENTER_CROP
+        oval(xIcon)
+        row.addView(xIcon, LinearLayout.LayoutParams(dpi(44), dpi(44)))
+        val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(12), 0, dpi(8), 0) }
+        styleTitle(xTitle)
+        xText.setTextColor(Color.parseColor("#AEAEB2"))
+        xText.textSize = 13f
+        xText.maxLines = 2
+        xText.ellipsize = TextUtils.TruncateAt.END
+        col.addView(xTitle)
+        col.addView(xText)
+        row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        xBig.textSize = 26f
+        xBig.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+        xBig.maxLines = 1
+        row.addView(xBig)
+        actView.addView(row)
+        xBar.max = 100
+        xBar.progressBackgroundTintList = ColorStateList.valueOf(Color.parseColor("#3AFFFFFF"))
+        actView.addView(xBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpi(5)).apply { topMargin = dpi(14) })
+        card.addView(actView, topCenter(dpi(300), ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
     // ======================= 내용 채우기 =======================
+
+    private fun bindCompact(p: Any) {
+        when (p) {
+            is MediaState -> {
+                if (p.art != null) cLead.setImageBitmap(p.art) else cLead.setImageDrawable(p.appIcon)
+                rounded(cLead, dp(6f))
+                cWave.visibility = View.VISIBLE
+                cText.visibility = View.GONE
+                cWave.color = p.accent
+                cWave.playing = p.playing && shape == Shape.COMPACT
+            }
+            is ActivityState -> {
+                cLead.setImageDrawable(p.icon)
+                oval(cLead)
+                cWave.visibility = View.GONE
+                cWave.playing = false
+                cText.visibility = View.VISIBLE
+                cText.text = p.trailingText()
+                cText.setTextColor(p.accent)
+            }
+        }
+    }
+
+    private fun bindExpanded(p: Any) {
+        when (p) {
+            is MediaState -> bindMedia(p)
+            is ActivityState -> {
+                xIcon.setImageDrawable(p.icon)
+                xTitle.text = p.title
+                xText.text = p.text
+                xText.visibility = if (p.text.isEmpty()) View.GONE else View.VISIBLE
+                val big = when {
+                    p.chronoBase != null -> p.chrono()
+                    !p.shortText.isNullOrBlank() -> p.shortText
+                    p.progress >= 0 -> "${p.progress}%"
+                    else -> ""
+                }
+                xBig.text = big
+                xBig.setTextColor(p.accent)
+                xBig.visibility = if (big.isEmpty()) View.GONE else View.VISIBLE
+                xBar.visibility = if (p.progress >= 0 || p.indeterminate) View.VISIBLE else View.GONE
+                xBar.isIndeterminate = p.indeterminate && p.progress < 0
+                if (p.progress >= 0) xBar.progress = p.progress
+                xBar.progressTintList = ColorStateList.valueOf(p.accent)
+                xBar.indeterminateTintList = ColorStateList.valueOf(p.accent)
+            }
+        }
+    }
 
     private fun bindAlert(info: IslandInfo) {
         aIcon.setImageDrawable(info.icon)
@@ -612,21 +822,32 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         aBody.visibility = if (info.text.isEmpty()) View.GONE else View.VISIBLE
     }
 
+    private fun bindEvent(e: EventInfo) {
+        eLabel.text = e.label
+        eValue.text = e.value
+        eValue.setTextColor(e.color)
+    }
+
     private fun bindMedia(m: MediaState) {
-        if (m.art != null) {
-            cArt.setImageBitmap(m.art); mArt.setImageBitmap(m.art)
-        } else {
-            cArt.setImageDrawable(m.appIcon); mArt.setImageDrawable(m.appIcon)
-        }
+        if (m.art != null) mArt.setImageBitmap(m.art) else mArt.setImageDrawable(m.appIcon)
         mTitle.text = m.title
         mArtist.text = m.artist
         mArtist.visibility = if (m.artist.isEmpty()) View.GONE else View.VISIBLE
-        cWave.color = m.accent
         mWave.color = m.accent
-        cWave.playing = m.playing && shape == Shape.COMPACT
-        mWave.playing = m.playing && shape == Shape.MEDIA
+        mWave.playing = m.playing && shape == Shape.EXPANDED
         mPlay.setImageResource(if (m.playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
         updatePosition()
+    }
+
+    /** 0.5초마다: 재생 위치, 타이머 글자 갱신 */
+    private fun tick() {
+        when (val p = primary()) {
+            is MediaState -> if (shape == Shape.EXPANDED) updatePosition()
+            is ActivityState -> if (p.chronoBase != null) {
+                cText.text = p.trailingText()
+                if (shape == Shape.EXPANDED) xBig.text = p.chrono()
+            }
+        }
     }
 
     private fun updatePosition() {
@@ -644,8 +865,114 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         return "%d:%02d".format(s / 60, s % 60)
     }
 
-    private fun openPendingIntent(pi: PendingIntent?) {
+    private fun open(x: Any?) {
+        val pi = when (x) {
+            is MediaState -> x.open
+            is ActivityState -> x.open
+            else -> null
+        }
         if (pi != null) pendingIntentSender?.invoke(pi)
+    }
+
+    // ======================= 떨어진 작은 원 =======================
+
+    private fun updateBubble() {
+        val sec = secondary()
+        if (sec != null && shape == Shape.COMPACT && !hidden) bubble.showItem(sec) else bubble.hideItem()
+    }
+
+    @SuppressLint("ViewConstructor")
+    private inner class Bubble : FrameLayout(context) {
+        private val bp = overlayParams("PixelIslandBubble")
+        private val img = ImageView(context)
+        private val ring = RingView(context)
+        private var item: Any? = null
+        private var added = false
+        private var shown = false
+        private var popAnim: ValueAnimator? = null
+
+        init {
+            background = GradientDrawable().apply {
+                setShape(GradientDrawable.OVAL)
+                setColor(Color.BLACK)
+            }
+            img.scaleType = ImageView.ScaleType.CENTER_CROP
+            oval(img)
+            addView(img, FrameLayout.LayoutParams(dpi(20), dpi(20)).apply { gravity = Gravity.CENTER })
+            addView(ring, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            alpha = 0f
+            setOnClickListener {
+                performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                open(item)
+            }
+        }
+
+        fun place() {
+            val size = idleH()
+            val pad = max(dpi(3), size / 7)
+            img.layoutParams = FrameLayout.LayoutParams(size - pad * 2, size - pad * 2).apply { gravity = Gravity.CENTER }
+            bp.width = size
+            bp.height = size
+            bp.x = hole.centerX() + compactW() / 2 + dpi(6)
+            bp.y = windowTop()
+            bp.flags = bp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            if (added) try { wm.updateViewLayout(this, bp) } catch (_: Exception) {}
+        }
+
+        fun showItem(x: Any) {
+            item = x
+            when (x) {
+                is MediaState -> {
+                    if (x.art != null) img.setImageBitmap(x.art) else img.setImageDrawable(x.appIcon)
+                    ring.progress = -1
+                }
+                is ActivityState -> {
+                    img.setImageDrawable(x.icon)
+                    ring.color = x.accent
+                    ring.progress = x.progress
+                }
+            }
+            if (!added) {
+                place()
+                if (bp.x + bp.width > screenW - dpi(2)) return          // 화면 밖이면 생략
+                try { wm.addView(this, bp); added = true } catch (_: Exception) { return }
+            }
+            if (!shown) {
+                shown = true
+                pivotX = 0f
+                pivotY = bp.height / 2f
+                animatePop(0.2f, 1f, 0f, 1f, 560L) { t -> springPop(t * 0.56f) }
+            }
+        }
+
+        fun hideItem() {
+            if (!shown) return
+            shown = false
+            animatePop(scaleX, 0.2f, alpha, 0f, 200L) { t -> t * t }
+        }
+
+        fun remove() {
+            popAnim?.cancel()
+            if (added) try { wm.removeView(this) } catch (_: Exception) {}
+            added = false
+            shown = false
+        }
+
+        private fun animatePop(s0: Float, s1: Float, a0: Float, a1: Float, ms: Long, curve: (Float) -> Float) {
+            popAnim?.cancel()
+            popAnim = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = ms
+                interpolator = LinearInterpolator()
+                addUpdateListener {
+                    val f = it.animatedValue as Float
+                    val s = s0 + (s1 - s0) * curve(f)
+                    this@Bubble.scaleX = s
+                    this@Bubble.scaleY = s
+                    this@Bubble.alpha = a0 + (a1 - a0) * f
+                }
+                start()
+            }
+        }
     }
 
     // ======================= 누르는 느낌 =======================
@@ -653,14 +980,14 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private fun pressDown() {
         pressed = true
         removeCallbacks(holdGrow)
-        animatePress(0.94f, 110L) { f -> 1f - (1f - f) * (1f - f) * (1f - f) }   // 빠르게 눌림
+        animatePress(0.94f, 110L) { f -> 1f - (1f - f) * (1f - f) * (1f - f) }
         if (shape == Shape.COMPACT) postDelayed(holdGrow, 220)
     }
 
     private fun releasePress() {
         pressed = false
         removeCallbacks(holdGrow)
-        animatePress(1f, 560L) { f -> springPop(f * 0.56f) }                       // 통통 튀며 복귀
+        animatePress(1f, 560L) { f -> springPop(f * 0.56f) }
     }
 
     private fun animatePress(target: Float, ms: Long, curve: (Float) -> Float) {
@@ -673,7 +1000,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
                 val k = curve(it.animatedValue as Float)
                 val sc = from + (target - from) * k
                 card.pivotX = card.width / 2f
-                card.pivotY = 0f                        // 위쪽(카메라)에 붙은 채로 줄었다 커짐
+                card.pivotY = 0f
                 card.scaleX = sc
                 card.scaleY = sc
             }
@@ -683,41 +1010,32 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
 
     private fun easeInOut(f: Float) = if (f < 0.5f) 2 * f * f else 1 - (-2 * f + 2) * (-2 * f + 2) / 2
 
-    /** 누름에서 복귀할 때: 더 탄력 있는 스프링 (감쇠비 0.5) */
-    private fun springPop(t: Float): Float {
-        val zeta = 0.5
-        val omega = 2 * Math.PI / 0.36
-        val wd = omega * sqrt(1 - zeta * zeta)
-        val e = exp(-zeta * omega * t)
-        return (1 - e * (cos(wd * t) + zeta * omega / wd * sin(wd * t))).toFloat()
-    }
-
     // ======================= 움직임 곡선 =======================
 
-    /** 살짝 튕기는 스프링 (감쇠비 0.72, 반응 0.42초) */
-    private fun springOut(t: Float): Float {
-        val zeta = 0.72
-        val omega = 2 * Math.PI / 0.42
+    /** 감쇠 스프링. zeta = 감쇠비(작을수록 많이 튐), response = 반응 시간(초) */
+    private fun spring(t: Float, zeta: Double, response: Double): Float {
+        val omega = 2 * Math.PI / response
         val wd = omega * sqrt(1 - zeta * zeta)
         val e = exp(-zeta * omega * t)
         return (1 - e * (cos(wd * t) + zeta * omega / wd * sin(wd * t))).toFloat()
     }
 
-    /** 튕김 없이 빠르게 수렴 (줄어들 때) */
-    private fun criticallyDamped(t: Float): Float {
-        val omega = 2 * Math.PI / 0.34
+    /** 튕김 없이 수렴 */
+    private fun damped(t: Float, response: Double): Float {
+        val omega = 2 * Math.PI / response
         return (1 - exp(-omega * t) * (1 + omega * t)).toFloat()
     }
+
+    private fun springPop(t: Float) = spring(t, 0.5, 0.36)
 
     // ======================= 터치 =======================
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_OUTSIDE) {
-            if (shape == Shape.MEDIA) { mediaOpen = false; refresh() }
+            if (shape == Shape.EXPANDED) { openKey = null; refresh() }
             return true
         }
-        // 버튼이 있는 펼친 음악 화면은 버튼마다 따로 반응하므로 섬 전체는 누르지 않음
-        if (shape == Shape.COMPACT || shape == Shape.ALERT) {
+        if (shape == Shape.COMPACT || shape == Shape.ALERT || shape == Shape.EVENT) {
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> pressDown()
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (pressed) releasePress()

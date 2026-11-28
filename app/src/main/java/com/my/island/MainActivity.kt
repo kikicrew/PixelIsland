@@ -14,6 +14,7 @@ import android.provider.Settings
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -63,14 +64,31 @@ class MainActivity : Activity() {
 
         section("앱 안 섬 (권한 필요 없음)")
         button("섬: 배달 진행 보기") { runDemo(inApp = true, live = false) }
-        button("섬: 알림처럼 펼쳤다 접기") {
-            island.show(
-                IslandInfo("alert", appIcon(), "결제 완료", "23,000원이 결제됐어요"),
-                expand = true
-            )
-            handler.postDelayed({ if (demo == null) island.hide() }, 4000)
-        }
         button("섬 숨기기") { stopDemo(); island.hide() }
+
+        section("내 앱 알림 → 섬으로 표시")
+        val titleIn = EditText(this).apply { hint = "제목"; setText("결제 완료") }
+        val textIn = EditText(this).apply { hint = "내용"; setText("23,000원이 결제됐어요") }
+        root.addView(titleIn)
+        root.addView(textIn)
+        button("지금 알림 보내기 (앱 켜져 있으면 섬)") {
+            IslandNotifier.notify(this, titleIn.text.toString(), textIn.text.toString(), tap = openApp())
+        }
+        button("5초 뒤 알림 (홈으로 나가서 확인)") {
+            if (!notifAllowed()) {
+                Toast.makeText(this, "먼저 '알림 권한 허용'을 눌러 주세요", Toast.LENGTH_SHORT).show()
+                return@button
+            }
+            val t = titleIn.text.toString()
+            val b = textIn.text.toString()
+            handler.postDelayed({ IslandNotifier.notify(applicationContext, t, b, tap = openApp()) }, 5000)
+            Toast.makeText(this, "5초 뒤에 알림이 와요. 홈으로 나가 보세요", Toast.LENGTH_SHORT).show()
+        }
+        button("알림 3개 연달아 (대기열 확인)") {
+            IslandNotifier.notify(this, "카카오페이", "5,000원 송금 완료")
+            IslandNotifier.notify(this, "택배", "오늘 도착 예정이에요")
+            IslandNotifier.notify(this, "캘린더", "10분 뒤 회의")
+        }
 
         section("상태바 Live Update (Android 16+, 알림 권한만 사용)")
         button("알림 권한 허용") {
@@ -102,7 +120,7 @@ class MainActivity : Activity() {
         root.addView(TextView(this).apply {
             textSize = 13f
             setPadding(0, pad, 0, 0)
-            text = "섬 조작\n• 탭: 연결된 동작 실행 (펼친 상태면 접기)\n• 길게 누르기: 펼치기\n• 위로 밀기: 접기"
+            text = "섬 조작\n• 탭: 연결된 동작 실행 (펼친 상태면 접기)\n• 길게 누르기: 펼치기\n• 위로 밀기: 접기 / 알림 넘기기"
         })
 
         val scroll = ScrollView(this).apply { addView(root) }
@@ -125,8 +143,17 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        IslandNotifier.island = island     // 앱이 화면에 있을 때는 알림을 섬으로
         refresh()
     }
+
+    override fun onPause() {
+        IslandNotifier.island = null       // 백그라운드에서는 시스템 알림 + 상태바 칩
+        super.onPause()
+    }
+
+    private fun notifAllowed() = Build.VERSION.SDK_INT < 33 ||
+        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     override fun onDestroy() {
         stopDemo()

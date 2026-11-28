@@ -34,3 +34,16 @@ val island = InAppIsland(this).also { it.attach() }   // onCreate에서 setConte
 island.show(IslandInfo("order-1", icon, "치킨 배달 중", "기사님 이동 중", trailing = "8분", progress = 60))
 island.hide()
 ```
+
+**내 앱 알림을 섬으로 (IslandNotifier)**
+`IslandNotifier.kt`도 함께 복사하세요.
+```kotlin
+// Activity
+override fun onResume() { super.onResume(); IslandNotifier.island = island }
+override fun onPause()  { IslandNotifier.island = null; super.onPause() }
+
+// 어디서든
+IslandNotifier.notify(context, "결제 완료", "23,000원이 결제됐어요")
+```
+- 앱이 화면에 있을 때: 섬이 4초 동안 펼쳐졌다가 접혀요. 여러 개가 오면 차례로 보여줘요.
+- 앱이 백그라운드일 때: 일반 알림과 함께, Android 16 이상에서는 상태바 칩이 6초 동안 보여요.

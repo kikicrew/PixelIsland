@@ -58,6 +58,12 @@ class InAppIsland(private val activity: Activity) : FrameLayout(activity) {
         private set
     private var current: IslandInfo? = null
 
+    // 평소에 머무를 내용(Live Activity 등)과, 잠깐 펼쳐질 알림 대기열
+    private var base: IslandInfo? = null
+    private val alertQueue = ArrayDeque<Pair<IslandInfo, Long>>()
+    private var alerting = false
+    private val nextAlertRunnable = Runnable { nextAlert() }
+
     private val density = activity.resources.displayMetrics.density
     private fun dp(v: Float) = v * density
     private fun dpi(v: Int) = (v * density).roundToInt()
@@ -94,13 +100,18 @@ class InAppIsland(private val activity: Activity) : FrameLayout(activity) {
         override fun onDown(e: MotionEvent): Boolean = true
         override fun onSingleTapUp(e: MotionEvent): Boolean {
             val tap = current?.onTap
-            if (mode == Mode.EXPANDED || tap == null) toggle() else tap()
+            if (alerting) {
+                removeCallbacks(nextAlertRunnable)
+                tap?.invoke()
+                nextAlert()
+            } else if (mode == Mode.EXPANDED || tap == null) toggle() else tap()
             return true
         }
         override fun onLongPress(e: MotionEvent) {
             if (mode == Mode.COMPACT) go(Mode.EXPANDED)
         }
         override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
+            if (velocityY < -800 && alerting) { removeCallbacks(nextAlertRunnable); nextAlert(); return true }
             if (velocityY < -800 && mode == Mode.EXPANDED) { go(Mode.COMPACT); return true }
             return false
         }
@@ -129,11 +140,14 @@ class InAppIsland(private val activity: Activity) : FrameLayout(activity) {
 
     fun detach() {
         anim?.cancel()
+        removeCallbacks(nextAlertRunnable)
         host.removeView(this)
     }
 
-    /** expand: true=펼침, false=작게, null=현재 상태 유지 */
+    /** 평소 표시 내용 (배달·타이머 같은 Live Activity). expand: true=펼침, false=작게, null=현재 유지 */
     fun show(info: IslandInfo, expand: Boolean? = null) {
+        base = info
+        if (alerting) return            // 알림이 끝나면 이 내용으로 돌아옴
         current = info
         bind(info)
         go(
@@ -147,8 +161,31 @@ class InAppIsland(private val activity: Activity) : FrameLayout(activity) {
     }
 
     fun hide() {
+        base = null
+        if (alerting) return
         current = null
         go(Mode.HIDDEN)
+    }
+
+    /** 알림: 섬이 펼쳐졌다가 durationMs 뒤 원래 상태로. 여러 개면 차례대로 */
+    fun alert(info: IslandInfo, durationMs: Long = 4000) {
+        alertQueue.addLast(info to durationMs)
+        if (!alerting) nextAlert()
+    }
+
+    private fun nextAlert() {
+        val next = alertQueue.removeFirstOrNull()
+        if (next == null) {
+            alerting = false
+            val b = base
+            if (b != null) { current = b; bind(b); go(Mode.COMPACT) } else { current = null; go(Mode.HIDDEN) }
+            return
+        }
+        alerting = true
+        current = next.first
+        bind(next.first)
+        go(Mode.EXPANDED)
+        postDelayed(nextAlertRunnable, next.second)
     }
 
     fun toggle() {

@@ -23,6 +23,9 @@ object Prefs {
     fun ringPadDp(ctx: Context) = sp(ctx).getInt("ringPad", 3)
     fun setRingPadDp(ctx: Context, dp: Int) = sp(ctx).edit().putInt("ringPad", dp).apply()
 
+    fun music(ctx: Context) = sp(ctx).getBoolean("music", true)
+    fun setMusic(ctx: Context, on: Boolean) = sp(ctx).edit().putBoolean("music", on).apply()
+
     fun durationMs(ctx: Context) = sp(ctx).getLong("duration", 4000L)
     fun setDurationMs(ctx: Context, ms: Long) = sp(ctx).edit().putLong("duration", ms).apply()
 }

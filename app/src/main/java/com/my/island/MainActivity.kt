@@ -86,6 +86,16 @@ class MainActivity : Activity() {
             }
         })
         root.addView(Switch(this).apply {
+            text = "음악 재생 중 섬에 표시"
+            textSize = 16f
+            isChecked = Prefs.music(this@MainActivity)
+            setPadding(0, pad / 2, 0, pad / 2)
+            setOnCheckedChangeListener { _, on ->
+                Prefs.setMusic(this@MainActivity, on)
+                NotiListener.instance?.refreshMedia()
+            }
+        })
+        root.addView(Switch(this).apply {
             text = "알림이 없을 때도 작은 섬 보이기"
             textSize = 16f
             isChecked = Prefs.idlePill(this@MainActivity)

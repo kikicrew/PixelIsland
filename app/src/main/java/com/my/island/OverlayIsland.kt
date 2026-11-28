@@ -161,7 +161,8 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private fun compactW(): Int = compactSides().let { it.first + it.second }
     /** 카메라 중심 기준 섬 중심의 좌우 치우침 (음수 = 왼쪽) */
     private fun compactOff(): Int = compactSides().let { (it.second - it.first) / 2 }
-    private fun eventW() = min(screenW - dpi(24), max(camW() + dpi(72) * 2, idleW() + dpi(70)))
+    // 평소 섬이 넓으면 조금만 늘림 (상태바 아이콘·시스템 칩을 덜 덮게)
+    private fun eventW() = min(screenW - dpi(24), max(camW() + dpi(72) * 2, idleW() + dpi(40)))
     private fun expW() = if (cardW > 0) min(screenW - dpi(8), max(cardW, dpi(120))) else min(screenW - dpi(20), dpi(440))
     /** 펼친 카드 안 내용이 시작하는 높이: 카메라 아래부터 (카드를 내렸으면 그만큼 덜) */
     private fun contentTop() = max(dpi(14), idleH() + dpi(6) - cardDrop)

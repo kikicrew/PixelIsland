@@ -11,8 +11,8 @@ android {
         applicationId = "com.my.island"
         minSdk = 30
         targetSdk = 36
-        versionCode = 20
-        versionName = "8.2"
+        versionCode = 21
+        versionName = "8.3"
     }
 
     // 고정 서명 키: 새로 빌드한 APK를 지우지 않고 덮어 설치할 수 있게 함

@@ -61,7 +61,8 @@ object LiveUpdate {
         }
 
         if (Build.VERSION.SDK_INT >= API_36) {
-            b.setRequestPromotedOngoing(true)
+            // Notification.EXTRA_REQUEST_PROMOTED_ONGOING ("Live Update로 승격 요청")
+            b.addExtras(android.os.Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
             shortText?.let { b.setShortCriticalText(it) }
             if (progress >= 0) {
                 b.setStyle(

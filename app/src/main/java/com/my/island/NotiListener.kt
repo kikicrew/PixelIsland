@@ -94,10 +94,13 @@ class NotiListener : NotificationListenerService() {
         if (!Prefs.enabled(this) || !Prefs.activities(this)) return true   // 진행 중이지만 표시 꺼짐
 
         val progress = if (max > 0) (ex.getInt(Notification.EXTRA_PROGRESS, 0) * 100 / max).coerceIn(0, 100) else -1
-        val countDown = ex.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false)
+        // Android 17 MetricStyle(시계 타이머 등): 남은 시간·값이 android.metrics 안에만 있음
+        val metric = readMetric(ex)
+        val chronoBase = if (chrono) n.`when` else metric?.chronoBase
+        val countDown = if (chrono) ex.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false) else metric?.countDown ?: false
         val accent = when {
             cat == Notification.CATEGORY_CALL -> PixelStyle.GREEN
-            chrono -> PixelStyle.accent3(this)
+            chronoBase != null -> PixelStyle.accent3(this)
             n.color != 0 && n.color != Notification.COLOR_DEFAULT -> brighten(n.color)
             else -> PixelStyle.accent(this)
         }
@@ -105,13 +108,15 @@ class NotiListener : NotificationListenerService() {
             key = sbn.key,
             pkg = sbn.packageName,
             icon = appIcon(sbn.packageName),
-            title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: appLabel(sbn.packageName),
-            text = ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: "",
+            title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.takeIf { it.isNotBlank() }
+                ?: metric?.label ?: appLabel(sbn.packageName),
+            text = ex.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.takeIf { it.isNotBlank() }
+                ?: metric?.label?.let { appLabel(sbn.packageName) } ?: "",
             progress = progress,
             indeterminate = indet,
-            chronoBase = if (chrono) n.`when` else null,
+            chronoBase = chronoBase,
             countDown = countDown,
-            shortText = shortCritical(n),
+            shortText = shortCritical(n) ?: metric?.text,
             accent = accent,
             open = n.contentIntent,
         )
@@ -129,7 +134,38 @@ class NotiListener : NotificationListenerService() {
 
     /** Android 16의 상태바 칩 글자 */
     private fun shortCritical(n: Notification): String? =
-        try { n.javaClass.getMethod("getShortCriticalText").invoke(n)?.toString() } catch (_: Exception) { null }
+        try { n.javaClass.getMethod("getShortCriticalText").invoke(n)?.toString()?.takeIf { it.isNotBlank() } } catch (_: Exception) { null }
+
+    /** MetricStyle 알림의 첫 번째 값 (이름, 흐르는 시간 또는 고정 글자) */
+    private data class Metric(val label: String?, val chronoBase: Long?, val countDown: Boolean, val text: String?)
+
+    @Suppress("DEPRECATION")
+    private fun readMetric(ex: android.os.Bundle): Metric? = try {
+        val first = (ex.get("android.metrics") as? List<*>)?.firstOrNull() as? android.os.Bundle
+        first?.let { m ->
+            val label = m.getCharSequence("label")?.toString()?.takeIf { it.isNotBlank() }
+            val v = m.get("value") as? android.os.Bundle ?: android.os.Bundle.EMPTY
+            val keys = v.keySet()
+            val down = v.getBoolean("countDown", false)
+            // 흐르는 시간이면 기준 시각을 벽시계 시각으로 바꿔 둠. 멈춘 시간·숫자 같은 고정 값은 글자로
+            val base = if ("zeroElapsedRealtime" in keys)
+                System.currentTimeMillis() - (android.os.SystemClock.elapsedRealtime() - v.getLong("zeroElapsedRealtime"))
+            else null
+            val paused = keys.firstOrNull { it.contains("paused", true) }?.let { k -> v.get(k) as? Long }
+            val fixed = when {
+                paused != null -> fmtDuration(paused)
+                base == null -> keys.filterNot { it.startsWith("_") || it == "format" || it == "countDown" }
+                    .firstNotNullOfOrNull { k -> v.get(k)?.takeIf { it is CharSequence || it is Number }?.toString() }
+                else -> null
+            }
+            Metric(label, if (paused == null) base else null, down, fixed)
+        }
+    } catch (_: Exception) { null }
+
+    private fun fmtDuration(ms: Long): String {
+        val s = kotlin.math.abs(ms) / 1000
+        return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, (s % 3600) / 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+    }
 
     /** 검은 섬 위에서 잘 보이게 밝게 */
     private fun brighten(c: Int): Int {

@@ -527,7 +527,17 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+            // 이 앱의 알림 권한이 꺼져 있으면(한 번 거절하면 다시 묻지 않음) 진짜 알림 대신 섬에 바로 띄움
+            val svc = NotiListener.instance
+            if (svc == null || !Settings.canDrawOverlays(this)) {
+                toast("먼저 위쪽 권한을 허용해 주세요")
+                return
+            }
+            toast("알림 권한이 꺼져 있어 3초 뒤 섬에 바로 띄울게요. 홈으로 나가 보세요")
+            root.postDelayed({
+                svc.show(IslandInfo("test-noti", applicationInfo.loadIcon(packageManager), "Camera Island",
+                    "섬에 알림이 잘 떠요", trailing = "테스트"))
+            }, 3000)
             return
         }
         toast("3초 뒤에 알림이 와요. 홈으로 나가 보세요")

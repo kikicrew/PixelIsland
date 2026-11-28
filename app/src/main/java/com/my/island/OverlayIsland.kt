@@ -133,7 +133,8 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private fun camH() = hole.height() + ringPad * 2
     /** 평소 섬 높이: 직접 정한 값, 없으면 카메라에 맞춤 */
     private fun idleH() = if (customH > 0) max(customH, dpi(8)) else camH()
-    private fun baseCompactW() = min(screenW - dpi(24), max(camW() + dpi(46) * 2, idleW() + dpi(40)))
+    // 평소 섬을 넓게 해 두었으면 그 안에 아이콘·글자가 들어가므로 더 늘리지 않음 (상태바 시계·아이콘·시스템 칩을 덮지 않게)
+    private fun baseCompactW() = min(screenW - dpi(24), max(camW() + dpi(46) * 2, idleW()))
 
     /**
      * 작은 섬이 카메라 중심에서 왼쪽·오른쪽으로 늘어나는 길이(px).

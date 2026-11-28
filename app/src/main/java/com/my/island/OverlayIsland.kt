@@ -4,7 +4,9 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
-import android.app.Activity
+import android.content.Context
+import android.graphics.PixelFormat
+import android.view.WindowManager
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Outline
@@ -34,23 +36,17 @@ data class IslandInfo(
     val icon: Drawable?,
     val title: String,
     val text: String = "",
-    val trailing: String? = null,   // 작은 섬 오른쪽 짧은 글자 ("8분")
+    val trailing: String? = null,   // 작은 섬 오른쪽 짧은 글자
     val progress: Int = -1,         // 0~100, -1이면 진행바 없음
     val onTap: (() -> Unit)? = null,
 )
 
 /**
- * 앱 안에서 카메라 구멍 주변에 그리는 다이나믹 아일랜드.
- * 특수 권한이 필요 없습니다. 내 앱 화면 위에만 그려집니다.
- *
- *   val island = InAppIsland(activity).also { it.attach() }
- *   island.show(IslandInfo(...), expand = false)
- *   island.hide()
- *
- * 조작: 탭 = onTap 실행(없으면 펼치기/접기), 길게 누르기 = 펼치기, 위로 밀기 = 접기
+ * 모든 앱 위에 카메라 구멍 주변으로 그리는 다이나믹 아일랜드 (다른 앱 위에 표시 권한 필요).
+ * 조작: 탭 = 알림 열기, 위로 밀기 = 넘기기, 길게 누르기 = 펼치기
  */
 @SuppressLint("ViewConstructor")
-class InAppIsland(private val activity: Activity) : FrameLayout(activity) {
+class OverlayIsland(private val activity: Context, private val wm: WindowManager) : FrameLayout(activity) {
 
     enum class Mode { HIDDEN, COMPACT, EXPANDED }
 
@@ -68,7 +64,20 @@ class InAppIsland(private val activity: Activity) : FrameLayout(activity) {
     private fun dp(v: Float) = v * density
     private fun dpi(v: Int) = (v * density).roundToInt()
 
-    private val host = activity.window.decorView as ViewGroup
+    private val params = WindowManager.LayoutParams(
+        1, 1,
+        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        PixelFormat.TRANSLUCENT
+    ).apply {
+        gravity = Gravity.TOP or Gravity.START
+        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        title = "PixelIsland"
+    }
     private val bg = GradientDrawable().apply { setColor(Color.BLACK) }
 
     private var screenW = activity.resources.displayMetrics.widthPixels
@@ -121,8 +130,7 @@ class InAppIsland(private val activity: Activity) : FrameLayout(activity) {
         background = bg
         outlineProvider = ViewOutlineProvider.BACKGROUND
         clipToOutline = true
-        elevation = dp(100f)
-        visibility = View.INVISIBLE
+                visibility = View.INVISIBLE
         buildCompact()
         buildExpanded()
     }
@@ -130,18 +138,16 @@ class InAppIsland(private val activity: Activity) : FrameLayout(activity) {
     // ---------- 외부 API ----------
 
     fun attach() {
-        host.addView(this, FrameLayout.LayoutParams(1, 1))
-        host.post {
-            readCutout()
-            curW = hole.width().toFloat(); curH = hole.height().toFloat(); curR = curH / 2f
-            applyLayout()
-        }
+        readCutout()
+        curW = hole.width().toFloat(); curH = hole.height().toFloat(); curR = curH / 2f
+        applyLayout()
+        wm.addView(this, params)
     }
 
     fun detach() {
         anim?.cancel()
         removeCallbacks(nextAlertRunnable)
-        host.removeView(this)
+        try { wm.removeView(this) } catch (_: Exception) {}
     }
 
     /** 평소 표시 내용 (배달·타이머 같은 Live Activity). expand: true=펼침, false=작게, null=현재 유지 */
@@ -196,8 +202,9 @@ class InAppIsland(private val activity: Activity) : FrameLayout(activity) {
     // ---------- 내부 ----------
 
     private fun readCutout() {
-        screenW = host.width.takeIf { it > 0 } ?: screenW
-        val cut = host.rootWindowInsets?.displayCutout?.boundingRectTop
+        val metrics = wm.currentWindowMetrics
+        screenW = metrics.bounds.width()
+        val cut = metrics.windowInsets.displayCutout?.boundingRectTop
         hole = if (cut != null && !cut.isEmpty) Rect(cut)
         else Rect(screenW / 2 - dpi(12), dpi(10), screenW / 2 + dpi(12), dpi(34))
         pillH = max(hole.height() + dpi(10), dpi(32))
@@ -327,7 +334,7 @@ class InAppIsland(private val activity: Activity) : FrameLayout(activity) {
             .setDuration(180).start()
 
         animateTo(tw, th, tr) {
-            if (mode == Mode.HIDDEN) visibility = View.INVISIBLE
+            if (mode == Mode.HIDDEN) { visibility = View.INVISIBLE; applyLayout() }
             if (mode != Mode.EXPANDED) expandedBox.visibility = View.GONE
         }
     }
@@ -357,15 +364,19 @@ class InAppIsland(private val activity: Activity) : FrameLayout(activity) {
     private fun applyLayout() {
         val w = max(1, curW.roundToInt())
         val h = max(1, curH.roundToInt())
-        val lp = (layoutParams as? FrameLayout.LayoutParams) ?: return
-        lp.width = w
-        lp.height = h
-        lp.gravity = Gravity.TOP or Gravity.START
-        lp.leftMargin = (hole.centerX() - w / 2).coerceIn(0, max(0, screenW - w))
-        lp.topMargin = if (h <= pillH) max(0, hole.centerY() - h / 2) else max(0, hole.centerY() - pillH / 2)
-        layoutParams = lp
+        params.width = w
+        params.height = h
+        params.x = (hole.centerX() - w / 2).coerceIn(0, max(0, screenW - w))
+        params.y = if (h <= pillH) max(0, hole.centerY() - h / 2) else max(0, hole.centerY() - pillH / 2)
+        // 숨겨져 있을 때는 터치를 아래 앱으로 그대로 통과
+        params.flags = if (mode == Mode.HIDDEN && visibility != View.VISIBLE)
+            params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        else params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
         bg.cornerRadius = max(0f, minOf(curR, h / 2f))
         invalidateOutline()
+        if (isAttachedToWindow) {
+            try { wm.updateViewLayout(this, params) } catch (_: Exception) {}
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")

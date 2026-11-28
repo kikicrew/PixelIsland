@@ -1,0 +1,21 @@
+package com.my.island
+
+import android.content.Context
+
+/** 설정 저장: 켜기/끄기, 알림을 받을 앱 목록, 표시 시간 */
+object Prefs {
+    private fun sp(ctx: Context) = ctx.getSharedPreferences("island", Context.MODE_PRIVATE)
+
+    fun enabled(ctx: Context) = sp(ctx).getBoolean("enabled", true)
+    fun setEnabled(ctx: Context, on: Boolean) = sp(ctx).edit().putBoolean("enabled", on).apply()
+
+    fun selected(ctx: Context): Set<String> = sp(ctx).getStringSet("apps", emptySet()) ?: emptySet()
+    fun setSelected(ctx: Context, pkg: String, on: Boolean) {
+        val s = selected(ctx).toMutableSet()
+        if (on) s.add(pkg) else s.remove(pkg)
+        sp(ctx).edit().putStringSet("apps", s).apply()
+    }
+
+    fun durationMs(ctx: Context) = sp(ctx).getLong("duration", 4000L)
+    fun setDurationMs(ctx: Context, ms: Long) = sp(ctx).edit().putLong("duration", ms).apply()
+}

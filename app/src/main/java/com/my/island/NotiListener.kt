@@ -21,8 +21,17 @@ class NotiListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         instance = this
-        ensureIsland()
+        applySettings()
     }
+
+    /** 설정이 바뀌었거나 권한을 방금 켰을 때 섬을 다시 맞춤 */
+    fun applySettings() {
+        val isl = ensureIsland() ?: return
+        isl.post { isl.idlePill = Prefs.enabled(this) && Prefs.idlePill(this) }
+    }
+
+    /** 권한 상태와 상관없이 지금 섬이 있는지 */
+    fun hasIsland() = ensureIsland() != null
 
     override fun onListenerDisconnected() {
         instance = null
@@ -74,6 +83,7 @@ class NotiListener : NotificationListenerService() {
             OverlayIsland(this, getSystemService(WindowManager::class.java)).also {
                 it.attach()
                 island = it
+                it.post { it.idlePill = Prefs.enabled(this) && Prefs.idlePill(this) }
             }
         } catch (_: Exception) { null }
     }

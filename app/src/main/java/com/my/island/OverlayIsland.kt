@@ -52,6 +52,10 @@ class OverlayIsland(private val activity: Context, private val wm: WindowManager
 
     var mode = Mode.HIDDEN
         private set
+
+    /** 알림이 없을 때도 아이폰처럼 작은 검은 섬을 띄워 둘지 */
+    var idlePill = false
+        set(v) { field = v; if (mode == Mode.HIDDEN) go(Mode.HIDDEN) }
     private var current: IslandInfo? = null
 
     // 평소에 머무를 내용(Live Activity 등)과, 잠깐 펼쳐질 알림 대기열
@@ -301,7 +305,9 @@ class OverlayIsland(private val activity: Context, private val wm: WindowManager
         val th: Float
         val tr: Float
         when (target) {
-            Mode.HIDDEN -> {
+            Mode.HIDDEN -> if (idlePill) {
+                tw = dp(100f); th = pillH.toFloat(); tr = th / 2f
+            } else {
                 tw = hole.width().toFloat(); th = hole.height().toFloat(); tr = th / 2f
             }
             Mode.COMPACT -> {
@@ -320,7 +326,7 @@ class OverlayIsland(private val activity: Context, private val wm: WindowManager
             }
         }
 
-        if (target != Mode.HIDDEN) visibility = View.VISIBLE
+        if (target != Mode.HIDDEN || idlePill) visibility = View.VISIBLE
 
         compactRow.animate().cancel()
         expandedBox.animate().cancel()
@@ -334,7 +340,7 @@ class OverlayIsland(private val activity: Context, private val wm: WindowManager
             .setDuration(180).start()
 
         animateTo(tw, th, tr) {
-            if (mode == Mode.HIDDEN) { visibility = View.INVISIBLE; applyLayout() }
+            if (mode == Mode.HIDDEN && !idlePill) { visibility = View.INVISIBLE; applyLayout() }
             if (mode != Mode.EXPANDED) expandedBox.visibility = View.GONE
         }
     }
@@ -369,7 +375,7 @@ class OverlayIsland(private val activity: Context, private val wm: WindowManager
         params.x = (hole.centerX() - w / 2).coerceIn(0, max(0, screenW - w))
         params.y = if (h <= pillH) max(0, hole.centerY() - h / 2) else max(0, hole.centerY() - pillH / 2)
         // 숨겨져 있을 때는 터치를 아래 앱으로 그대로 통과
-        params.flags = if (mode == Mode.HIDDEN && visibility != View.VISIBLE)
+        params.flags = if (mode == Mode.HIDDEN)
             params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         else params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
         bg.cornerRadius = max(0f, minOf(curR, h / 2f))

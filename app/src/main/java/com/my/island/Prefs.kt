@@ -16,6 +16,9 @@ object Prefs {
         sp(ctx).edit().putStringSet("apps", s).apply()
     }
 
+    fun idlePill(ctx: Context) = sp(ctx).getBoolean("idle", true)
+    fun setIdlePill(ctx: Context, on: Boolean) = sp(ctx).edit().putBoolean("idle", on).apply()
+
     fun durationMs(ctx: Context) = sp(ctx).getLong("duration", 4000L)
     fun setDurationMs(ctx: Context, ms: Long) = sp(ctx).edit().putLong("duration", ms).apply()
 }

@@ -80,8 +80,37 @@ class MainActivity : Activity() {
             textSize = 16f
             isChecked = Prefs.enabled(this@MainActivity)
             setPadding(0, pad / 2, 0, pad / 2)
-            setOnCheckedChangeListener { _, on -> Prefs.setEnabled(this@MainActivity, on) }
+            setOnCheckedChangeListener { _, on ->
+                Prefs.setEnabled(this@MainActivity, on)
+                NotiListener.instance?.applySettings()
+            }
         })
+        root.addView(Switch(this).apply {
+            text = "알림이 없을 때도 작은 섬 보이기"
+            textSize = 16f
+            isChecked = Prefs.idlePill(this@MainActivity)
+            setPadding(0, pad / 2, 0, pad / 2)
+            setOnCheckedChangeListener { _, on ->
+                Prefs.setIdlePill(this@MainActivity, on)
+                NotiListener.instance?.applySettings()
+            }
+        })
+
+        button("섬 바로 띄워보기") {
+            val svc = NotiListener.instance
+            val msg = when {
+                !NotiListener.isGranted(this) -> "먼저 ① 알림 접근을 허용해 주세요"
+                !Settings.canDrawOverlays(this) -> "먼저 ② 다른 앱 위에 표시를 허용해 주세요"
+                svc == null -> "알림 서비스가 아직 연결되지 않았어요. ①에서 껐다가 다시 켜 주세요"
+                !svc.hasIsland() -> "섬을 만들지 못했어요. 폰을 재시작해 보세요"
+                else -> null
+            }
+            if (msg != null) {
+                android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+            } else {
+                svc!!.show(IslandInfo("test", applicationInfo.loadIcon(packageManager), "Pixel Island", "섬이 잘 동작하고 있어요 👋", trailing = "테스트"))
+            }
+        }
 
         button("테스트 알림 보내기 (3초 뒤, 홈으로 나가서 확인)") {
             if (Build.VERSION.SDK_INT >= 33 &&
@@ -152,7 +181,9 @@ class MainActivity : Activity() {
         val listener = NotiListener.isGranted(this)
         val overlay = Settings.canDrawOverlays(this)
         fun mark(b: Boolean) = if (b) "✅" else "❌"
+        NotiListener.instance?.applySettings()
         status.text = "${mark(listener)} 알림 접근\n${mark(overlay)} 다른 앱 위에 표시\n" +
+            "${mark(NotiListener.instance != null)} 알림 서비스 연결됨\n" +
             "선택한 앱 ${Prefs.selected(this).size}개"
     }
 

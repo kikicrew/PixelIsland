@@ -72,9 +72,17 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
             if (!animating) settle(shape)
         }
 
-    /** 평소 섬을 아이폰처럼 알약 모양으로 (false면 카메라만 감싸는 링) */
-    var pillIdle = true
+    /** 평소 섬 크기(px). 0이면 카메라 크기에 자동으로 맞춤 */
+    var customW = 0
         set(v) {
+            if (field == v) return
+            field = v
+            readCutout()
+            if (!animating) settle(shape)
+        }
+    var customH = 0
+        set(v) {
+            if (field == v) return
             field = v
             readCutout()
             if (!animating) settle(shape)
@@ -98,12 +106,16 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     /** 카메라를 감싸는 원 크기 */
     private fun camW() = hole.width() + ringPad * 2
     /** 평소 섬 너비: 알약(아이폰처럼) 또는 카메라 링 */
-    private fun idleW() = if (pillIdle) min(screenW / 2, max(camW(), (idleH() * 3.3f).roundToInt())) else camW()
-    private fun idleH() = hole.height() + ringPad * 2
+    private fun idleW() = if (customW > 0) min(screenW - dpi(24), max(customW, dpi(8))) else camW()
+    /** 카메라를 감싸는 원 높이 */
+    private fun camH() = hole.height() + ringPad * 2
+    /** 평소 섬 높이: 직접 정한 값, 없으면 카메라에 맞춤 */
+    private fun idleH() = if (customH > 0) max(customH, dpi(8)) else camH()
     private fun compactW() = min(screenW - dpi(24), max(camW() + dpi(46) * 2, idleW() + dpi(40)))
     private fun eventW() = min(screenW - dpi(24), max(camW() + dpi(84) * 2, idleW() + dpi(80)))
     private fun expW() = min(screenW - dpi(20), dpi(440))
-    private fun windowTop() = max(0, hole.top - ringPad)
+    /** 섬은 항상 카메라 중심에 맞춰 위아래로 놓임 */
+    private fun windowTop() = max(0, hole.centerY() - idleH() / 2)
 
     private fun overlayParams(title: String) = WindowManager.LayoutParams(
         1, 1,

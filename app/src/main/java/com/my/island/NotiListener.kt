@@ -317,7 +317,9 @@ class NotiListener : NotificationListenerService() {
             isl.ringPad = (Prefs.ringPadDp(this) * resources.displayMetrics.density).toInt()
             isl.idlePill = Prefs.enabled(this) && Prefs.idlePill(this)
             isl.glow = Prefs.glow(this)
-            isl.pillIdle = Prefs.pillIdle(this)
+            val d = resources.displayMetrics.density
+            isl.customW = (Prefs.idleWdp(this) * d).toInt()
+            isl.customH = (Prefs.idleHdp(this) * d).toInt()
         }
     }
 

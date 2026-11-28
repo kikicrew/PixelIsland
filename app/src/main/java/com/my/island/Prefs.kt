@@ -57,9 +57,11 @@ object Prefs {
     fun keywords(ctx: Context) = keywordsRaw(ctx).split(",").map { it.trim() }.filter { it.isNotEmpty() }
     fun setKeywords(ctx: Context, raw: String) = sp(ctx).edit().putString("keywords", raw).apply()
 
-    /** 평소 섬: 알약 모양(아이폰처럼) / 카메라 링 */
-    fun pillIdle(ctx: Context) = sp(ctx).getBoolean("pillIdle", true)
-    fun setPillIdle(ctx: Context, on: Boolean) = sp(ctx).edit().putBoolean("pillIdle", on).apply()
+    /** 평소 섬 가로·세로 (dp). 0 = 카메라 크기에 자동으로 맞춤 */
+    fun idleWdp(ctx: Context) = sp(ctx).getInt("idleW", 0)
+    fun setIdleWdp(ctx: Context, v: Int) = sp(ctx).edit().putInt("idleW", v).apply()
+    fun idleHdp(ctx: Context) = sp(ctx).getInt("idleH", 0)
+    fun setIdleHdp(ctx: Context, v: Int) = sp(ctx).edit().putInt("idleH", v).apply()
 
     fun durationMs(ctx: Context) = sp(ctx).getLong("duration", 4000L)
     fun setDurationMs(ctx: Context, ms: Long) = sp(ctx).edit().putLong("duration", ms).apply()

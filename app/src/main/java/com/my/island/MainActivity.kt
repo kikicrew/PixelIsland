@@ -146,16 +146,34 @@ class MainActivity : Activity() {
         })
 
         header("모양과 동작")
-        root.addView(Switch(this).apply {
-            text = "평소 섬을 아이폰처럼 알약 모양으로 (끄면 카메라 링)"
-            textSize = 16f
-            isChecked = Prefs.pillIdle(this@MainActivity)
-            setPadding(0, pad / 2, 0, pad / 2)
-            setOnCheckedChangeListener { _, on ->
-                Prefs.setPillIdle(this@MainActivity, on)
-                NotiListener.instance?.applySettings()
-            }
-        })
+        // 평소 섬 크기: 0이면 카메라 크기에 자동으로 맞춤. 움직이면 바로 섬에 반영됨
+        fun sizeSlider(title: String, maxDp: Int, get: () -> Int, set: (Int) -> Unit) {
+            val label = TextView(this).apply { textSize = 15f; setPadding(0, pad / 2, 0, 0) }
+            fun show(v: Int) { label.text = if (v == 0) "$title: 카메라에 맞춤 (자동)" else "$title: ${v}dp" }
+            show(get())
+            root.addView(label)
+            root.addView(android.widget.SeekBar(this).apply {
+                max = maxDp
+                progress = get()
+                setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(sb: android.widget.SeekBar?, v: Int, fromUser: Boolean) {
+                        show(v)
+                        set(v)
+                        NotiListener.instance?.applySettings()
+                    }
+                    override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
+                    override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
+                })
+            })
+        }
+        sizeSlider("평소 섬 가로", 160, { Prefs.idleWdp(this) }, { Prefs.setIdleWdp(this, it) })
+        sizeSlider("평소 섬 세로", 60, { Prefs.idleHdp(this) }, { Prefs.setIdleHdp(this, it) })
+        button("섬 크기를 카메라에 맞춤으로 되돌리기") {
+            Prefs.setIdleWdp(this, 0)
+            Prefs.setIdleHdp(this, 0)
+            NotiListener.instance?.applySettings()
+            recreate()
+        }
         root.addView(Switch(this).apply {
             text = "섬 테두리·배경 색 효과"
             textSize = 16f

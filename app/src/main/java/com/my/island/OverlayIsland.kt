@@ -94,6 +94,14 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
             readCutout()
             if (!animating) settle(shape)
         }
+    /** 펼친 카드(알림·음악·타이머) 가로·최소 세로·내려오는 거리 (px, 0 = 자동) */
+    var cardW = 0
+        set(v) { if (field == v) return; field = v; readCutout(); if (!animating) settle(shape) }
+    var cardMinH = 0
+        set(v) { if (field == v) return; field = v; if (!animating) settle(shape) }
+    var cardDrop = 0
+        set(v) { if (field == v) return; field = v; readCutout(); if (!animating) settle(shape) }
+
     var customH = 0
         set(v) {
             if (field == v) return
@@ -153,7 +161,10 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     /** 카메라 중심 기준 섬 중심의 좌우 치우침 (음수 = 왼쪽) */
     private fun compactOff(): Int = compactSides().let { (it.second - it.first) / 2 }
     private fun eventW() = min(screenW - dpi(24), max(camW() + dpi(72) * 2, idleW() + dpi(70)))
-    private fun expW() = min(screenW - dpi(20), dpi(440))
+    private fun expW() = if (cardW > 0) min(screenW - dpi(8), max(cardW, dpi(120))) else min(screenW - dpi(20), dpi(440))
+    /** 펼친 카드 안 내용이 시작하는 높이: 카메라 아래부터 (카드를 내렸으면 그만큼 덜) */
+    private fun contentTop() = max(dpi(14), idleH() + dpi(6) - cardDrop)
+    private fun cardH(content: Int) = max(max(content, idleH() * 2), cardMinH)
     /** 섬은 항상 카메라 중심에 맞춰 위아래로 놓임 */
     private fun windowTop() = max(0, hole.centerY() - idleH() / 2)
 
@@ -251,6 +262,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private var curW = 0f
     private var curH = 0f
     private var curR = 0f
+    private var curTop = 0f                       // 카드를 아래로 내린 거리
     private var curOff = 0f                       // 섬 중심이 카메라 중심에서 좌우로 치우친 정도
     private var winX = 0
 
@@ -522,16 +534,16 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         Shape.EXPANDED -> if (primary() is MediaState) mediaView else actView
     }
 
-    private data class Size(val w: Float, val h: Float, val r: Float, val off: Float = 0f)
+    private data class Size(val w: Float, val h: Float, val r: Float, val off: Float = 0f, val top: Float = 0f)
 
     private fun sizeFor(s: Shape): Size = when (s) {
         Shape.IDLE -> Size(idleW().toFloat(), idleH().toFloat(), idleH() / 2f)
         Shape.COMPACT -> Size(compactW().toFloat(), idleH().toFloat(), idleH() / 2f, compactOff().toFloat())
         Shape.EVENT -> Size(eventWidth().toFloat(), idleH().toFloat(), idleH() / 2f)
-        Shape.ALERT -> Size(expW().toFloat(), max(measure(alertView), idleH() * 2).toFloat(), dp(28f))
+        Shape.ALERT -> Size(expW().toFloat(), cardH(measure(alertView)).toFloat(), dp(28f), top = cardDrop.toFloat())
         Shape.EXPANDED -> {
             val v = contentFor(s) ?: actView
-            Size(expW().toFloat(), max(measure(v), idleH() * 2).toFloat(), dp(32f))
+            Size(expW().toFloat(), cardH(measure(v)).toFloat(), dp(32f), top = cardDrop.toFloat())
         }
     }
 
@@ -563,10 +575,11 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         val fw = curW
         val fo = curOff
         val fh = curH
+        val ft = curTop
         val fr = curR
         shape = to
 
-        setWindow(max(fw, target.w).roundToInt() + slack * 2, max(fh, target.h).roundToInt() + slack, touchable = true,
+        setWindow(max(fw, target.w).roundToInt() + slack * 2, max(fh + ft, target.h + target.top).roundToInt() + slack, touchable = true,
             extra = max(kotlin.math.abs(fo), kotlin.math.abs(target.off)).roundToInt())
         if (incoming != null) {
             incoming.pivotX = (incoming.layoutParams?.width ?: 0) / 2f
@@ -589,6 +602,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
                 curW = fw + (target.w - fw) * kw
                 curOff = fo + (target.off - fo) * kw
                 curH = fh + (target.h - fh) * kh
+                curTop = ft + (target.top - ft) * kh
                 curR = fr + (target.r - fr) * kh.coerceIn(0f, 1f)
                 setCard()
 
@@ -639,7 +653,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     /** 애니메이션이 끝난 뒤: 창을 딱 맞는 크기로 줄이고 정리 */
     private fun settle(s: Shape) {
         val size = sizeFor(s)
-        curW = size.w; curH = size.h; curR = size.r; curOff = size.off
+        curW = size.w; curH = size.h; curR = size.r; curOff = size.off; curTop = size.top
         val on = contentFor(s)
         for (v in allViews) {
             v.alpha = if (v === on) 1f else 0f
@@ -654,7 +668,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         cWave.playing = m != null && m.playing && s == Shape.COMPACT && primary() is MediaState
         mWave.playing = m != null && m.playing && s == Shape.EXPANDED
         val margin = if (s == Shape.IDLE) 0 else pressMargin
-        setWindow(size.w.roundToInt() + margin * 2, size.h.roundToInt() + margin, extra = kotlin.math.abs(size.off).roundToInt(),
+        setWindow(size.w.roundToInt() + margin * 2, (size.h + size.top).roundToInt() + margin, extra = kotlin.math.abs(size.off).roundToInt(),
             touchable = s != Shape.IDLE, watchOutside = s == Shape.EXPANDED || (s == Shape.ALERT && alertLong))
         updateBubble()
     }
@@ -684,7 +698,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         lp.width = wi
         lp.height = max(1, curH.roundToInt())
         lp.leftMargin = hole.centerX() + curOff.roundToInt() - winX - wi / 2
-        lp.topMargin = 0
+        lp.topMargin = max(0, curTop.roundToInt())
         card.layoutParams = lp
         bg.cornerRadius = max(0f, min(curR, curH / 2f))
         card.invalidateOutline()
@@ -787,9 +801,9 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         for (v in listOf(alertView, mediaView, actView)) {
             v.layoutParams = (v.layoutParams as FrameLayout.LayoutParams).apply { width = expW() }
         }
-        alertView.setPadding(dpi(16), ih + dpi(6), dpi(16), dpi(16))
-        mediaView.setPadding(dpi(18), ih + dpi(6), dpi(18), dpi(12))
-        actView.setPadding(dpi(18), ih + dpi(6), dpi(18), dpi(16))
+        alertView.setPadding(dpi(16), contentTop(), dpi(16), dpi(16))
+        mediaView.setPadding(dpi(18), contentTop(), dpi(18), dpi(12))
+        actView.setPadding(dpi(18), contentTop(), dpi(18), dpi(16))
         bubble.place()
     }
 

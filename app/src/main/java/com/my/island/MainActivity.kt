@@ -157,9 +157,9 @@ class MainActivity : Activity() {
 
         header("모양과 동작")
         // 평소 섬 크기: 0이면 카메라 크기에 자동으로 맞춤. 움직이면 바로 섬에 반영됨
-        fun sizeSlider(title: String, maxDp: Int, get: () -> Int, set: (Int) -> Unit) {
+        fun sizeSlider(title: String, maxDp: Int, get: () -> Int, set: (Int) -> Unit, autoText: String = "카메라에 맞춤 (자동)") {
             val label = TextView(this).apply { textSize = 15f; setPadding(0, pad / 2, 0, 0) }
-            fun show(v: Int) { label.text = if (v == 0) "$title: 카메라에 맞춤 (자동)" else "$title: ${v}dp" }
+            fun show(v: Int) { label.text = if (v == 0) "$title: $autoText" else "$title: ${v}dp" }
             show(get())
             root.addView(label)
             root.addView(android.widget.SeekBar(this).apply {
@@ -205,6 +205,36 @@ class MainActivity : Activity() {
             setTextColor(Color.DKGRAY)
             text = "카메라 중심에서 잰 길이예요. 오른쪽 상태바 아이콘이나 왼쪽 시계를 가리면 줄이세요."
         })
+
+        // 펼친 카드(알림·음악·타이머) 크기와 위치
+        sizeSlider("알림 카드 가로", 440, { Prefs.cardWdp(this) }, { Prefs.setCardWdp(this, it) }, "자동")
+        sizeSlider("알림 카드 세로(최소)", 300, { Prefs.cardHdp(this) }, { Prefs.setCardHdp(this, it) }, "내용에 맞춤 (자동)")
+        run {
+            val label = TextView(this).apply { textSize = 15f; setPadding(0, pad / 2, 0, 0) }
+            fun show(v: Int) { label.text = if (v == 0) "알림 카드 위치: 카메라에 붙어서" else "알림 카드 위치: ${v}dp 아래로" }
+            show(Prefs.cardDropDp(this))
+            root.addView(label)
+            root.addView(android.widget.SeekBar(this).apply {
+                max = 160
+                progress = Prefs.cardDropDp(this@MainActivity)
+                setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(sb: android.widget.SeekBar?, v: Int, fromUser: Boolean) {
+                        show(v)
+                        Prefs.setCardDropDp(this@MainActivity, v)
+                        NotiListener.instance?.applySettings()
+                    }
+                    override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
+                    // 손을 떼면 바뀐 크기·위치로 카드를 한 번 보여줌
+                    override fun onStopTrackingTouch(sb: android.widget.SeekBar?) = previewCard()
+                })
+            })
+        }
+        button("알림 카드 미리보기") { previewCard() }
+        button("알림 카드 크기·위치 기본값으로") {
+            Prefs.setCardWdp(this, 0); Prefs.setCardHdp(this, 0); Prefs.setCardDropDp(this, 0)
+            NotiListener.instance?.applySettings()
+            recreate()
+        }
 
         button("섬 크기를 카메라에 맞춤으로 되돌리기") {
             Prefs.setIdleWdp(this, 0)
@@ -360,6 +390,14 @@ class MainActivity : Activity() {
                 renderList(search.text.toString())
             }
         }
+    }
+
+    /** 지금 설정으로 알림 카드를 한 번 띄워 봄 */
+    private fun previewCard() {
+        NotiListener.instance?.show(
+            IslandInfo("preview", applicationInfo.loadIcon(packageManager), "Pixel Island",
+                "알림 카드 크기와 위치를 이렇게 바꿨어요. 마음에 들 때까지 조절해 보세요.", trailing = "미리보기")
+        )
     }
 
     override fun onResume() {

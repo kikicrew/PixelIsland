@@ -73,6 +73,14 @@ object Prefs {
     fun rightPct(ctx: Context) = sp(ctx).getInt("rightPct", 19)
     fun setRightPct(ctx: Context, v: Int) = sp(ctx).edit().putInt("rightPct", v).apply()
 
+    /** 펼친 카드(알림 등) 가로·최소 세로·내려오는 거리 (dp, 0 = 자동) */
+    fun cardWdp(ctx: Context) = sp(ctx).getInt("cardW", 0)
+    fun setCardWdp(ctx: Context, v: Int) = sp(ctx).edit().putInt("cardW", v).apply()
+    fun cardHdp(ctx: Context) = sp(ctx).getInt("cardH", 0)
+    fun setCardHdp(ctx: Context, v: Int) = sp(ctx).edit().putInt("cardH", v).apply()
+    fun cardDropDp(ctx: Context) = sp(ctx).getInt("cardDrop", 0)
+    fun setCardDropDp(ctx: Context, v: Int) = sp(ctx).edit().putInt("cardDrop", v).apply()
+
     fun durationMs(ctx: Context) = sp(ctx).getLong("duration", 4000L)
     fun setDurationMs(ctx: Context, ms: Long) = sp(ctx).edit().putLong("duration", ms).apply()
 }

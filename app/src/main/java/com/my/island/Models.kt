@@ -18,6 +18,7 @@ data class IslandInfo(
     val trailing: String? = null,   // 앱 이름 등 오른쪽 위 작은 글자
     val progress: Int = -1,
     val onTap: (() -> Unit)? = null,
+    val actions: List<Pair<String, PendingIntent>> = emptyList(),   // 길게 눌렀을 때 보일 버튼
 )
 
 /** 충전·무음·이어폰 같은 짧은 시스템 표시 (작은 섬 좌우에 글자) */

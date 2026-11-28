@@ -397,7 +397,11 @@ class NotiListener : NotificationListenerService() {
 
         val icon = n.getLargeIcon()?.loadDrawable(this) ?: appIcon(pkg)
         val pi = n.contentIntent
-        show(IslandInfo(sbn.key, icon, title, text, trailing = sub, onTap = pi?.let { p -> { open(p) } }))
+        // 입력창이 필요 없는 알림 버튼만 (예: 읽음 표시, 좋아요). 답장처럼 글을 써야 하는 건 제외
+        val actions = n.actions.orEmpty()
+            .filter { it.actionIntent != null && it.remoteInputs.isNullOrEmpty() && !it.title.isNullOrBlank() }
+            .map { it.title.toString() to it.actionIntent }
+        show(IslandInfo(sbn.key, icon, title, text, trailing = sub, onTap = pi?.let { p -> { open(p) } }, actions = actions))
     }
 
     /** MessagingStyle 알림에서 (보낸 사람, 마지막 메시지) */

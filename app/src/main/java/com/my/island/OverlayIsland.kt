@@ -131,6 +131,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private val aTitle = TextView(ctx)
     private val aApp = TextView(ctx)
     private val aBody = TextView(ctx)
+    private val aActions = LinearLayout(ctx)
 
     // 펼친 음악
     private val mediaView = LinearLayout(ctx)
@@ -362,6 +363,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private fun resetAlertLong() {
         alertLong = false
         aBody.maxLines = 2
+        aActions.visibility = View.GONE
     }
 
     /** 알림 길게 누르기: 자동으로 닫히지 않고 전체 내용(최대 8줄)을 보여줌 */
@@ -370,6 +372,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         alertLong = true
         removeCallbacks(popTimeout)
         aBody.maxLines = 8
+        aActions.visibility = if (aActions.childCount > 0) View.VISIBLE else View.GONE
         transition(Shape.ALERT, force = true)
     }
 
@@ -670,12 +673,13 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     }
 
     private fun buildAlert() {
-        alertView.orientation = LinearLayout.HORIZONTAL
-        alertView.gravity = Gravity.TOP
+        alertView.orientation = LinearLayout.VERTICAL
         alertView.alpha = 0f
+        val alertRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP }
+        alertView.addView(alertRow)
         aIcon.scaleType = ImageView.ScaleType.CENTER_CROP
         oval(aIcon)
-        alertView.addView(aIcon, LinearLayout.LayoutParams(dpi(40), dpi(40)))
+        alertRow.addView(aIcon, LinearLayout.LayoutParams(dpi(40), dpi(40)))
 
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(12), 0, 0, 0) }
         val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -694,7 +698,12 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         aBody.setLineSpacing(0f, 1.1f)
         aBody.setPadding(0, dpi(2), 0, 0)
         col.addView(aBody)
-        alertView.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        alertRow.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+        // 길게 눌렀을 때만 보이는 알림 버튼 (예: 읽음, 좋아요)
+        aActions.orientation = LinearLayout.HORIZONTAL
+        aActions.visibility = View.GONE
+        alertView.addView(aActions, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dpi(12) })
         card.addView(alertView, topCenter(dpi(300), ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
@@ -842,8 +851,28 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private fun bindAlert(info: IslandInfo) {
         aIcon.setImageDrawable(info.icon)
         aTitle.text = info.title
-        aApp.text = info.trailing ?: ""
-        aApp.visibility = if (info.trailing.isNullOrEmpty()) View.GONE else View.VISIBLE
+        aApp.text = if (info.trailing.isNullOrEmpty()) "지금" else "${info.trailing} · 지금"
+        aApp.visibility = View.VISIBLE
+        aActions.removeAllViews()
+        info.actions.take(3).forEachIndexed { i, (label, pi) ->
+            aActions.addView(TextView(context).apply {
+                text = label
+                textSize = 14f
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setTextColor(Color.WHITE)
+                background = GradientDrawable().apply { setColor(Color.parseColor("#2C2C2E")); cornerRadius = dp(14f) }
+                setPadding(dpi(10), dpi(10), dpi(10), dpi(10))
+                setOnClickListener {
+                    performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                    pendingIntentSender?.invoke(pi)
+                    dismissPop()
+                }
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                if (i > 0) marginStart = dpi(8)
+            })
+        }
         aBody.text = info.text
         aBody.visibility = if (info.text.isEmpty()) View.GONE else View.VISIBLE
     }

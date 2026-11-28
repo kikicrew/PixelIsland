@@ -59,6 +59,15 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         )
 
+        fun header(t: String) = root.addView(TextView(this).apply {
+            text = t
+            textSize = 13f
+            setTextColor(Color.parseColor("#5E5CE6"))
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setPadding(0, pad, 0, pad / 4)
+        })
+
+        header("권한")
         button("① 알림 접근 허용") {
             try {
                 startActivity(
@@ -75,6 +84,7 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         }
 
+        header("표시할 것")
         root.addView(Switch(this).apply {
             text = "섬에 알림 표시"
             textSize = 16f
@@ -112,6 +122,7 @@ class MainActivity : Activity() {
             setPadding(0, pad / 2, 0, pad / 2)
             setOnCheckedChangeListener { _, on -> Prefs.setEvents(this@MainActivity, on) }
         })
+        header("모양과 동작")
         root.addView(Switch(this).apply {
             text = "알림이 없을 때도 작은 섬 보이기"
             textSize = 16f
@@ -166,6 +177,7 @@ class MainActivity : Activity() {
             })
         })
 
+        header("테스트")
         button("섬 바로 띄워보기") {
             val svc = NotiListener.instance
             val msg = when {

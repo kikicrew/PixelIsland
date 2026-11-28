@@ -53,6 +53,14 @@ class OverlayIsland(private val activity: Context, private val wm: WindowManager
     var mode = Mode.HIDDEN
         private set
 
+    /** 카메라 구멍 바깥쪽 여백(px). 평소 섬 = 카메라 + 이 여백 */
+    var ringPad = 0
+        set(v) {
+            field = v
+            readCutout()
+            go(mode)
+        }
+
     /** 알림이 없을 때도 아이폰처럼 작은 검은 섬을 띄워 둘지 */
     var idlePill = false
         set(v) { field = v; if (mode == Mode.HIDDEN) go(Mode.HIDDEN) }
@@ -211,7 +219,8 @@ class OverlayIsland(private val activity: Context, private val wm: WindowManager
         val cut = metrics.windowInsets.displayCutout?.boundingRectTop
         hole = if (cut != null && !cut.isEmpty) Rect(cut)
         else Rect(screenW / 2 - dpi(12), dpi(10), screenW / 2 + dpi(12), dpi(34))
-        pillH = max(hole.height() + dpi(10), dpi(32))
+        // 알림이 뜰 때의 섬 높이 = 카메라 + 여백 (아이콘이 들어갈 최소 높이는 확보)
+        pillH = max(hole.height() + ringPad * 2, dpi(24))
         compactRow.layoutParams = (compactRow.layoutParams as FrameLayout.LayoutParams).also { it.height = pillH }
         val s = pillH - dpi(10)
         cIcon.layoutParams = LinearLayout.LayoutParams(s, s)
@@ -306,7 +315,10 @@ class OverlayIsland(private val activity: Context, private val wm: WindowManager
         val tr: Float
         when (target) {
             Mode.HIDDEN -> if (idlePill) {
-                tw = dp(100f); th = pillH.toFloat(); tr = th / 2f
+                // 평소: 카메라 구멍을 감싸는 작은 원
+                tw = (hole.width() + ringPad * 2).toFloat()
+                th = (hole.height() + ringPad * 2).toFloat()
+                tr = th / 2f
             } else {
                 tw = hole.width().toFloat(); th = hole.height().toFloat(); tr = th / 2f
             }

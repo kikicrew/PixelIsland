@@ -96,6 +96,24 @@ class MainActivity : Activity() {
             }
         })
 
+        val padLabel = TextView(this).apply { textSize = 15f; setPadding(0, pad / 2, 0, 0) }
+        fun showPad(v: Int) { padLabel.text = "카메라 주변 여백: ${v}dp (0 = 카메라 크기 그대로)" }
+        showPad(Prefs.ringPadDp(this))
+        root.addView(padLabel)
+        root.addView(android.widget.SeekBar(this).apply {
+            max = 16
+            progress = Prefs.ringPadDp(this@MainActivity)
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: android.widget.SeekBar?, v: Int, fromUser: Boolean) {
+                    showPad(v)
+                    Prefs.setRingPadDp(this@MainActivity, v)
+                    NotiListener.instance?.applySettings()
+                }
+                override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
+                override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
+            })
+        })
+
         button("섬 바로 띄워보기") {
             val svc = NotiListener.instance
             val msg = when {

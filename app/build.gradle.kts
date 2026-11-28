@@ -10,9 +10,9 @@ android {
     defaultConfig {
         applicationId = "com.my.island"
         minSdk = 30
-        targetSdk = 35
-        versionCode = 18
-        versionName = "8.0"
+        targetSdk = 36
+        versionCode = 19
+        versionName = "8.1"
     }
 
     // 고정 서명 키: 새로 빌드한 APK를 지우지 않고 덮어 설치할 수 있게 함
@@ -23,11 +23,28 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+
+        // Play 스토어 업로드용 서명 키. GitHub 저장소 Secrets에 넣어 두면 Actions가 사용함
+        // (없으면 서명 없는 AAB가 만들어지고, debug APK는 그대로 빌드됨)
+        val ks = System.getenv("RELEASE_KEYSTORE")
+        if (!ks.isNullOrBlank() && file(ks).exists()) {
+            create("release") {
+                storeFile = file(ks)
+                storePassword = System.getenv("RELEASE_STORE_PASSWORD")
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+            }
+        }
     }
 
-
     buildTypes {
-        release { isMinifyEnabled = false }
+        release {
+            // 코드·리소스 줄이기 (앱 크기 감소, Play 권장)
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+        }
     }
 
     compileOptions {

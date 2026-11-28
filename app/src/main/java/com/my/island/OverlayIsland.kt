@@ -851,7 +851,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         cTitle.typeface = PixelStyle.text(500)
         cTitle.setSingleLine(true)
         cTitle.ellipsize = TextUtils.TruncateAt.MARQUEE
-        cTitle.marqueeRepeatLimit = -1
+        cTitle.marqueeRepeatLimit = 3                 // 세 번 흐르고 멈춤 (배터리 절약)
         cTitle.isSelected = true
         compactView.addView(cTitle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dpi(8) })
         compactView.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
@@ -1032,6 +1032,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private fun bindCompact(p: Any) {
         when (p) {
             is MediaState -> {
+                card.contentDescription = "재생 중: ${p.title}" + if (p.artist.isNotEmpty()) ", ${p.artist}" else ""
                 if (p.art != null) cLead.setImageBitmap(p.art) else cLead.setImageDrawable(p.appIcon)
                 rounded(cLead, dp(6f))
                 cWave.visibility = View.VISIBLE
@@ -1055,6 +1056,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
                 cWave.playing = p.playing && shape == Shape.COMPACT
             }
             is ActivityState -> {
+                card.contentDescription = "${p.title} ${p.trailingText()}"
                 compactView.layoutParams = (compactView.layoutParams as FrameLayout.LayoutParams).apply { width = compactW() }
                 cTitle.visibility = View.GONE
                 cArtist.visibility = View.GONE
@@ -1095,7 +1097,23 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         }
     }
 
+    /** 화면 꺼짐/켜짐: 꺼져 있는 동안 파형·제목 흐르기·타이머 갱신을 멈춤 */
+    fun setScreenOn(on: Boolean) {
+        if (!on) {
+            removeCallbacks(ticker)
+            cWave.playing = false
+            mWave.playing = false
+            cTitle.isSelected = false
+        } else {
+            if (!animating) settle(shape)
+            cTitle.isSelected = true
+            removeCallbacks(ticker)
+            if (shape == Shape.COMPACT || shape == Shape.EXPANDED) { tick(); postDelayed(ticker, 500) }
+        }
+    }
+
     private fun bindAlert(info: IslandInfo) {
+        card.contentDescription = listOfNotNull(info.trailing, info.title, info.text.takeIf { it.isNotEmpty() }).joinToString(", ")
         aIcon.setImageDrawable(info.icon)
         alertAccent = accentOf(info.icon)
         aTitle.text = info.title

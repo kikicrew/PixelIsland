@@ -106,7 +106,7 @@ class MainActivity : Activity() {
 
         // 큰 제목
         root.addView(TextView(this).apply {
-            text = "Pixel Island"
+            text = "Camera Island"
             textSize = 36f
             typeface = PixelStyle.display(400)
             setTextColor(cOn)
@@ -374,7 +374,7 @@ class MainActivity : Activity() {
         } else {
             statusRow(statusGroup, listener, "알림 접근",
                 if (listener) "허용됨" else "알림을 읽어 섬에 띄우려면 필요해요",
-                if (listener) null else "허용") { openListenerSettings() }
+                if (listener) null else "허용") { showDisclosure() }
             statusRow(statusGroup, overlay, "다른 앱 위에 표시",
                 if (overlay) "허용됨" else "섬을 화면 위에 그리려면 필요해요",
                 if (overlay) null else "허용") {
@@ -384,6 +384,26 @@ class MainActivity : Activity() {
                 if (connected) "연결됨" else "연결 중이에요. 잠시 뒤에도 안 되면 알림 접근을 껐다 켜 주세요", null, null)
         }
         finish(statusGroup)
+    }
+
+    /**
+     * 알림 접근을 켜기 전에 무엇을 읽고 어떻게 쓰는지 먼저 알림 (Play 사용자 데이터 정책의 '눈에 띄는 공개')
+     */
+    private fun showDisclosure() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("알림 접근 권한 안내")
+            .setMessage(
+                "Camera Island는 카메라 주변 섬에 알림을 보여주기 위해 다음 정보를 읽어요.\n\n" +
+                "• 내가 고른 앱 알림의 제목·내용·보낸 사람·아이콘\n" +
+                "• 재생 중인 음악의 제목·가수·앨범아트\n" +
+                "• 타이머·다운로드처럼 진행 중인 알림의 진행 상태\n\n" +
+                "읽은 내용은 섬에 잠깐 보여줄 때만 휴대폰 안에서 쓰고, 저장하거나 밖으로 보내지 않아요. " +
+                "인터넷 권한도 없어요.\n\n" +
+                "다음 화면에서 Camera Island를 켜 주세요."
+            )
+            .setPositiveButton("동의하고 계속") { _, _ -> openListenerSettings() }
+            .setNegativeButton("취소", null)
+            .show()
     }
 
     private fun openListenerSettings() {
@@ -482,7 +502,7 @@ class MainActivity : Activity() {
             return
         }
         svc.show(
-            IslandInfo("preview", applicationInfo.loadIcon(packageManager), "Pixel Island",
+            IslandInfo("preview", applicationInfo.loadIcon(packageManager), "Camera Island",
                 "알림 카드가 이렇게 보여요. 크기와 위치는 아래 '알림 카드'에서 바꿀 수 있어요.", trailing = "미리보기")
         )
     }
@@ -500,7 +520,7 @@ class MainActivity : Activity() {
             toast(msg ?: "")
             return
         }
-        svc.show(IslandInfo("test", applicationInfo.loadIcon(packageManager), "Pixel Island", "섬이 잘 동작하고 있어요", trailing = "테스트"))
+        svc.show(IslandInfo("test", applicationInfo.loadIcon(packageManager), "Camera Island", "섬이 잘 동작하고 있어요", trailing = "테스트"))
     }
 
     private fun testNotification() {
@@ -520,7 +540,7 @@ class MainActivity : Activity() {
                 1,
                 Notification.Builder(this, "test")
                     .setSmallIcon(R.drawable.ic_bell)
-                    .setContentTitle("Pixel Island")
+                    .setContentTitle("Camera Island")
                     .setContentText("섬에 알림이 잘 떠요")
                     .setAutoCancel(true)
                     .build()

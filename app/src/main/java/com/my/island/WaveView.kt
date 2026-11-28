@@ -37,6 +37,8 @@ class WaveView(ctx: Context) : View(ctx) {
             val x = step * i + step / 2
             canvas.drawLine(x, h / 2 - bh / 2, x, h / 2 + bh / 2, paint)
         }
-        if (playing && isShown && alpha > 0f) postInvalidateDelayed(40)
+        // 초당 약 15번만 다시 그림 (눈으로는 차이 없음). 화면이 꺼져 있으면 멈춤
+        val screenOn = display?.state != android.view.Display.STATE_OFF
+        if (playing && screenOn && isShown && alpha > 0f) postInvalidateDelayed(66)
     }
 }

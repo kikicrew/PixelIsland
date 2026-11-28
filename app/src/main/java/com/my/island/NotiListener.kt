@@ -147,6 +147,12 @@ class NotiListener : NotificationListenerService() {
     private val systemReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             if (isInitialStickyBroadcast) return
+            // 화면이 꺼지면 애니메이션을 멈춰 배터리 절약
+            if (i.action == Intent.ACTION_SCREEN_OFF || i.action == Intent.ACTION_SCREEN_ON) {
+                val on = i.action == Intent.ACTION_SCREEN_ON
+                island?.let { isl -> isl.post { isl.setScreenOn(on) } }
+                return
+            }
             if (!Prefs.enabled(this@NotiListener) || !Prefs.events(this@NotiListener)) return
             when (i.action) {
                 Intent.ACTION_POWER_CONNECTED -> {
@@ -210,6 +216,8 @@ class NotiListener : NotificationListenerService() {
         val f = IntentFilter().apply {
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_BATTERY_LOW)
             addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
         }
@@ -239,6 +247,10 @@ class NotiListener : NotificationListenerService() {
 
     /** 지금 재생 중인 음악을 골라 섬에 전달 */
     private fun pushMedia() {
+        try { pushMediaInner() } catch (_: Exception) {}
+    }
+
+    private fun pushMediaInner() {
         val isl = ensureIsland() ?: return
         if (!Prefs.enabled(this) || !Prefs.music(this)) {
             isl.post { isl.setMedia(null) }
@@ -372,10 +384,15 @@ class NotiListener : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        untrackActivity(sbn.key)
+        try { untrackActivity(sbn.key) } catch (_: Exception) {}
     }
 
+    // 다른 앱 알림은 형식이 제각각이라, 하나가 이상해도 앱 전체가 멈추지 않게 감쌈
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        try { handlePosted(sbn) } catch (_: Exception) {}
+    }
+
+    private fun handlePosted(sbn: StatusBarNotification) {
         if (trackActivity(sbn)) return
         if (shownActivities.contains(sbn.key)) untrackActivity(sbn.key)   // 진행이 끝난 알림
         if (!Prefs.enabled(this)) return

@@ -13,7 +13,7 @@
     </queries>
 
     <application
-        android:label="Pixel Island"
+        android:label="Camera Island"
         android:icon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.DeviceDefault.DayNight">
 
@@ -29,7 +29,7 @@
         <service
             android:name=".NotiListener"
             android:exported="true"
-            android:label="Pixel Island"
+            android:label="Camera Island"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

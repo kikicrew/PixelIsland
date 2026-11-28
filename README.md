@@ -1,4 +1,4 @@
-# Pixel Island
+# Camera Island
 
 내가 고른 앱(카톡 등)의 알림을 Pixel 카메라 주변의 다이나믹 아일랜드 모양 섬에 띄우는 개인용 앱이에요.
 

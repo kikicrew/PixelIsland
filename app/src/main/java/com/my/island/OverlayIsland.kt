@@ -915,7 +915,13 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
             bp.height = size
             bp.x = hole.centerX() + compactW() / 2 + dpi(6)
             bp.y = windowTop()
-            bp.flags = bp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            setTouchable(shown)
+        }
+
+        /** 숨어 있을 때는 터치를 아래 앱으로 통과시킴 */
+        private fun setTouchable(on: Boolean) {
+            bp.flags = if (on) bp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            else bp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
             if (added) try { wm.updateViewLayout(this, bp) } catch (_: Exception) {}
         }
 
@@ -939,6 +945,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
             }
             if (!shown) {
                 shown = true
+                setTouchable(true)
                 pivotX = 0f
                 pivotY = bp.height / 2f
                 animatePop(0.2f, 1f, 0f, 1f, 560L) { t -> springPop(t * 0.56f) }
@@ -948,6 +955,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         fun hideItem() {
             if (!shown) return
             shown = false
+            setTouchable(false)
             animatePop(scaleX, 0.2f, alpha, 0f, 200L) { t -> t * t }
         }
 

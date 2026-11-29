@@ -1188,9 +1188,10 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
                     })
                     // 앱 버튼은 눌러도 카드를 그대로 두고(타이머 1분 추가 등), 열기는 카드를 접음
                     fillButtons(xActions, buttons) { }
-                    xActions.getChildAt(xActions.childCount - 1)?.takeIf { p.open != null }?.setOnClickListener {
+                    val openPi = p.open
+                    if (openPi != null) xActions.getChildAt(xActions.childCount - 1)?.setOnClickListener {
                         performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                        pendingIntentSender?.invoke(p.open)
+                        pendingIntentSender?.invoke(openPi)
                         openKey = null
                         refresh()
                     }

@@ -145,12 +145,38 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
      * 음악이면 제목이 들어갈 만큼 늘어나되, 상태바 시계·아이콘을 가리지 않도록
      * 왼쪽·오른쪽 최대 길이(화면 폭 %) 안에서만 늘어남. 그래서 좌우 길이가 다를 수 있음.
      */
+    /**
+     * 상태바 왼쪽(시계·칩·알림 아이콘)이 끝나는 x(px). 서비스가 알림 목록으로 추정해 알려 줌. 0 = 모름.
+     * 섬 왼쪽 끝이 이보다 왼쪽으로 가지 않게 왼쪽만 줄임 (카메라 옆 아이콘 자리는 남김).
+     */
+    var leftUsed = 0
+        set(v) {
+            if (field == v) return
+            field = v
+            if (animating) return
+            if (shape == Shape.COMPACT) refresh() else if (shape == Shape.IDLE) settle(shape)
+        }
+
+    /** 카메라 중심에서 왼쪽으로 쓸 수 있는 길이 */
+    private fun leftRoom(): Int = if (leftUsed <= 0) Int.MAX_VALUE else hole.centerX() - leftUsed
+
+    /** 원하는 왼쪽 길이를 상태바 왼쪽에 겹치지 않게 줄임. 단 minL(꼭 필요한 자리)보다는 줄이지 않음 */
+    private fun fitLeft(want: Int, minL: Int): Int = min(want, max(minL, leftRoom()))
+
+    /** 평소 섬의 왼쪽·오른쪽 길이 */
+    private fun idleSides(): Pair<Int, Int> {
+        val half = idleW() / 2
+        return fitLeft(half, camW() / 2 + dpi(4)) to half
+    }
+
     private fun compactSides(): Pair<Int, Int> {
         val base = baseCompactW() / 2
         val p = primary() as? MediaState
-        if (p == null || !musicText) return base to base
         val half = camW() / 2
         val lead = max(dpi(14), idleH() - dpi(8))
+        // 왼쪽 아이콘(앨범아트·앱 아이콘)과 카메라 사이 자리는 꼭 남김
+        val minL = half + lead + dpi(12) + ringPad
+        if (p == null || !musicText) return fitLeft(base, minL) to base
         val titleW = cTitle.paint.measureText(p.title).roundToInt()
         val artistW = if (p.artist.isEmpty()) 0 else cArtist.paint.measureText(p.artist).roundToInt() + dpi(8)
         val wantL = half + dpi(10) + titleW + dpi(8) + lead + dpi(4) + ringPad
@@ -158,7 +184,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         val wantR = waveR + artistW
         val maxL = min((screenW * leftPct).roundToInt(), hole.centerX() - dpi(6))
         val maxR = min((screenW * rightPct).roundToInt(), screenW - hole.centerX() - dpi(6))
-        val l = min(max(wantL, base), maxL)
+        val l = fitLeft(min(max(wantL, base), maxL), minL)   // 자리가 모자라면 제목이 저절로 숨음
         val r = min(max(wantR, waveR), max(maxR, waveR))
         return l to r
     }
@@ -581,7 +607,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private data class Size(val w: Float, val h: Float, val r: Float, val off: Float = 0f, val top: Float = 0f)
 
     private fun sizeFor(s: Shape): Size = when (s) {
-        Shape.IDLE -> Size(idleW().toFloat(), idleH().toFloat(), idleH() / 2f)
+        Shape.IDLE -> idleSides().let { (l, r) -> Size((l + r).toFloat(), idleH().toFloat(), idleH() / 2f, (r - l) / 2f) }
         Shape.COMPACT -> Size(compactW().toFloat(), idleH().toFloat(), idleH() / 2f, compactOff().toFloat())
         Shape.EVENT -> Size(eventWidth().toFloat(), idleH().toFloat(), idleH() / 2f)
         Shape.ALERT -> Size(expW().toFloat(), cardH(measure(alertView)).toFloat(), dp(28f), top = cardDrop.toFloat())

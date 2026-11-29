@@ -66,6 +66,7 @@ class NotiListener : NotificationListenerService() {
         }
         // 이미 떠 있는 진행 중 알림(타이머 등) 불러오기
         try { activeNotifications?.forEach { trackActivity(it) } } catch (_: Exception) {}
+        try { updateStatusLeft() } catch (_: Exception) {}
         startEvents()
     }
 
@@ -426,11 +427,63 @@ class NotiListener : NotificationListenerService() {
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         try { untrackActivity(sbn.key) } catch (_: Exception) {}
         try { endUrgent(sbn.key) } catch (_: Exception) {}
+        try { updateStatusLeft() } catch (_: Exception) {}
     }
 
     // 다른 앱 알림은 형식이 제각각이라, 하나가 이상해도 앱 전체가 멈추지 않게 감쌈
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        try { updateStatusLeft() } catch (_: Exception) {}
         try { handlePosted(sbn) } catch (_: Exception) {}
+    }
+
+    // ======================= 상태바 왼쪽 자리 계산 =======================
+
+    /**
+     * 상태바 왼쪽(시계 + 시스템 칩 + 알림 아이콘)이 어디까지 차 있는지 추정해 섬에 알려 줌.
+     * 다른 앱은 상태바 아이콘 위치를 알 수 없어서, 알림 목록으로 무엇이 떠 있을지 계산함.
+     * Pixel 8 Pro에서 잰 값: 시계는 28dp에서 시작, 칩은 6dp 간격·아이콘과 여백 약 34dp + 글자.
+     */
+    private fun updateStatusLeft() {
+        val isl = island ?: return
+        val list = try { activeNotifications } catch (_: Exception) { null } ?: return
+        val dm = resources.displayMetrics
+        fun dp(v: Float) = v * dm.density
+        val paint = android.graphics.Paint().apply {
+            textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 15f, dm)
+            typeface = PixelStyle.text(500)
+        }
+        var x = dp(28f) + paint.measureText("00:00")          // 시계
+        var chips = 0
+        var icons = 0
+        val rank = NotificationListenerService.Ranking()
+        for (sbn in list) {
+            val n = sbn.notification ?: continue
+            if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) continue
+            val promoted = PROMOTED_FLAG != 0 && (n.flags and PROMOTED_FLAG) != 0
+            val call = sbn.isOngoing && n.category == Notification.CATEGORY_CALL
+            if ((promoted || call) && chips < 2) {             // 시계 옆 칩 (타이머·통화 등)
+                chips++
+                x += dp(6f) + dp(34f) + paint.measureText(chipText(n))
+                continue
+            }
+            if (sbn.packageName == packageName) continue
+            // 소리 나는 알림만 상태바에 아이콘이 뜸 (조용한 알림은 숨김이 기본)
+            if (currentRanking?.getRanking(sbn.key, rank) == true &&
+                rank.importance >= android.app.NotificationManager.IMPORTANCE_DEFAULT) icons++
+        }
+        if (icons > 0) x += dp(6f) + kotlin.math.min(icons, 3) * dp(20f)
+        x += dp(6f)                                            // 섬과 사이 여유
+        val used = x.toInt()
+        isl.post { isl.leftUsed = used }
+    }
+
+    /** 칩에 보일 글자: 앱이 정한 짧은 글자, 흐르는 시간이면 "00:00" 길이 */
+    private fun chipText(n: Notification): String {
+        shortCritical(n)?.let { return it }
+        val ex = n.extras ?: return ""
+        val m = readMetric(ex)
+        if (ex.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false) || m?.chronoBase != null) return "00:00"
+        return m?.text ?: ""
     }
 
     // ======================= 급한 알림 (수신 전화·알람·타이머 종료) =======================

@@ -81,6 +81,14 @@ object Prefs {
     fun cardDropDp(ctx: Context) = sp(ctx).getInt("cardDrop", 0)
     fun setCardDropDp(ctx: Context, v: Int) = sp(ctx).edit().putInt("cardDrop", v).apply()
 
+    /** 섬을 쓰는 동안 시스템 팝업(헤드업) 알림 끄기 (WRITE_SECURE_SETTINGS 필요) */
+    fun hidePopups(ctx: Context) = sp(ctx).getBoolean("hidePopups", true)
+    fun setHidePopups(ctx: Context, on: Boolean) = sp(ctx).edit().putBoolean("hidePopups", on).apply()
+
+    /** 시스템 팝업을 끄기 전 원래 값. -1 = 이 앱이 끈 적 없음 */
+    fun savedHeadsUp(ctx: Context) = sp(ctx).getInt("savedHeadsUp", -1)
+    fun setSavedHeadsUp(ctx: Context, v: Int) = sp(ctx).edit().putInt("savedHeadsUp", v).commit()
+
     fun durationMs(ctx: Context) = sp(ctx).getLong("duration", 4000L)
     fun setDurationMs(ctx: Context, ms: Long) = sp(ctx).edit().putLong("duration", ms).apply()
 }

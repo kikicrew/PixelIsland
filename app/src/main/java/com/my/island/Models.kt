@@ -18,7 +18,8 @@ data class IslandInfo(
     val trailing: String? = null,   // 앱 이름 등 오른쪽 위 작은 글자
     val progress: Int = -1,
     val onTap: (() -> Unit)? = null,
-    val actions: List<Pair<String, PendingIntent>> = emptyList(),   // 길게 눌렀을 때 보일 버튼
+    val actions: List<Pair<String, PendingIntent>> = emptyList(),   // 카드 아래 버튼 (예: 읽음, 받기·거절)
+    val sticky: Boolean = false,    // 전화·알람처럼 알림이 사라질 때까지 계속 보임
 )
 
 /** 충전·무음·이어폰 같은 짧은 시스템 표시 (작은 섬 좌우에 글자) */
@@ -73,6 +74,7 @@ data class ActivityState(
     val shortText: String? = null,    // 앱이 정한 짧은 글자 (Android 16 상태바 칩 글자)
     val accent: Int = Color.WHITE,
     val open: PendingIntent? = null,
+    val actions: List<Pair<String, PendingIntent>> = emptyList(),   // 펼쳤을 때 버튼 (예: 일시중지, 1분 추가)
 ) {
     /** 작은 섬 오른쪽에 보일 짧은 글자 */
     fun trailingText(): String = when {

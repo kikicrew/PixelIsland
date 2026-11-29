@@ -131,6 +131,15 @@ class MainActivity : Activity() {
             switchRow(g, getString(R.string.show_alerts), getString(R.string.show_alerts_sum), Prefs.enabled(this)) {
                 Prefs.setEnabled(this, it); NotiListener.instance?.applySettings()
             }
+            // 섬을 쓰는 동안 시스템 팝업 끄기 (adb로 권한을 줘야 동작)
+            hadWrite = HeadsUp.canWrite(this)
+            switchRow(g, getString(R.string.hide_popups),
+                getString(if (hadWrite) R.string.hide_popups_sum else R.string.hide_popups_need), Prefs.hidePopups(this)) {
+                Prefs.setHidePopups(this, it)
+                if (!it) HeadsUp.restore(this)
+                NotiListener.instance?.applySettings()
+            }
+            if (!hadWrite) actionRow(g, getString(R.string.copy_adb), getString(R.string.copy_adb_sum)) { copyAdb() }
             switchRow(g, getString(R.string.music), getString(R.string.music_sum), Prefs.music(this)) {
                 Prefs.setMusic(this, it); NotiListener.instance?.refreshMedia()
             }
@@ -283,8 +292,20 @@ class MainActivity : Activity() {
         loadApps()
     }
 
+    private var hadWrite = false
+
+    /** 팝업 끄기 권한을 주는 adb 명령을 클립보드에 */
+    private fun copyAdb() {
+        val cmd = "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
+        getSystemService(android.content.ClipboardManager::class.java)
+            .setPrimaryClip(android.content.ClipData.newPlainText("adb", cmd))
+        toast(getString(R.string.copied))
+    }
+
     override fun onResume() {
         super.onResume()
+        // adb로 권한을 막 받았으면 화면을 다시 그려 안내 문구를 바꿈
+        if (HeadsUp.canWrite(this) != hadWrite) { recreate(); return }
         // 권한은 있는데 서비스가 끊겨 있으면 다시 연결 요청
         if (NotiListener.isGranted(this) && NotiListener.instance == null) {
             NotificationListenerService.requestRebind(ComponentName(this, NotiListener::class.java))

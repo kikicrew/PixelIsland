@@ -82,10 +82,10 @@
     <!-- 操作方法 -->
     <string name="sec_gestures">操作方法</string>
     <string name="g_where">岛位于状态栏内，请点按岛的正下方进行操作</string>
-    <string name="g_tap">点按</string>
-    <string name="g_tap_sum">打开应用</string>
-    <string name="g_hold">长按 · 向下拉</string>
-    <string name="g_hold_sum">展开（通知会显示全文和按钮）</string>
+    <string name="g_tap">点按 · 向下拉</string>
+    <string name="g_tap_sum">展开（长按通知卡片可查看全文）</string>
+    <string name="g_hold">卡片中的按钮</string>
+    <string name="g_hold_sum">打开、接听/拒接、暂停等</string>
     <string name="g_up">向上滑 · 点按外部</string>
     <string name="g_up_sum">收起</string>
     <string name="g_side">左右滑动</string>
@@ -129,4 +129,16 @@
     <string name="ev_on">已开启</string>
     <string name="ev_earphones">耳机</string>
     <string name="ev_disconnected">已断开</string>
+
+    <!-- 팝업 끄기·버튼 -->
+    <string name="open">打开</string>
+    <string name="answer">接听</string>
+    <string name="decline">拒接</string>
+    <string name="hang_up">挂断</string>
+    <string name="hide_popups">关闭原有的弹出通知</string>
+    <string name="hide_popups_sum">使用岛时，不再从屏幕顶部弹出通知。通知仍保留在通知栏中，来电和闹钟会带按钮显示在岛上。</string>
+    <string name="hide_popups_need">需要在电脑上用 adb 授予一次权限。请点按下方的“复制 adb 命令”。</string>
+    <string name="copy_adb">复制 adb 命令</string>
+    <string name="copy_adb_sum">在通过 USB 连接手机的电脑上运行，然后返回这里</string>
+    <string name="copied">已复制。请在电脑终端中运行</string>
 </resources>

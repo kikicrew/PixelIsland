@@ -12,6 +12,7 @@ Made for the Pixel 8 Pro (Android 17). The app is available in English, Korean, 
 - Ongoing tasks: timers, downloads, navigation and calls (including Android 17 timers)
 - Charging, low battery, silent / vibrate / sound, earphones connected
 - When two things are going on, the second one appears as a small circle next to the island
+- With **Turn off pop-up notifications**, notifications no longer drop down from the top of the screen while the island is on (they stay in the shade). Incoming calls, alarms and timers that go off appear on the island with Answer / Decline and other buttons. The pop-ups come back automatically during full-screen apps, in landscape, or when the island is turned off. This changes a system setting, so it needs the adb permission described under Install.
 
 Notifications blocked by Do Not Disturb, silent notifications, and notifications that arrive while the screen is off are not shown.
 The island hides during full-screen video and games, and in landscape.
@@ -29,6 +30,10 @@ Installing an APK downloaded in the browser is blocked by Play Protect because t
    adb install -r PixelIsland.apk
    ```
    On Windows, type `.\adb` instead of `adb`.
+   To turn off the system's own pop-up notifications while the island is on (optional, once):
+   ```
+   adb shell pm grant com.my.island android.permission.WRITE_SECURE_SETTINGS
+   ```
 6. When it's done, you can turn USB debugging and developer options off again.
 
 ## First setup
@@ -41,8 +46,8 @@ Installing an APK downloaded in the browser is blocked by Play Protect because t
 The island sits inside the status bar, and Android gives touches there to the status bar.
 So while the island is showing something, **touch just below it**.
 
-- Tap: open the app
-- Long press / pull down: expand (music and timers show details, notifications show the full text)
+- Tap / pull down: expand (long-press a notification card to read all of it)
+- Buttons in the card: open the app, answer or decline a call, pause a timer and more
 - Swipe up / tap outside: collapse
 - Swipe left or right: swap the two items
 

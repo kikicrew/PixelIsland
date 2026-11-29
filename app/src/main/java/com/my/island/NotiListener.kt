@@ -119,6 +119,7 @@ class NotiListener : NotificationListenerService() {
             shortText = shortCritical(n) ?: metric?.text,
             accent = accent,
             open = n.contentIntent,
+            actions = actionsOf(n),
         )
         shownActivities.add(sbn.key)
         val isl = ensureIsland() ?: return true
@@ -374,6 +375,7 @@ class NotiListener : NotificationListenerService() {
             isl.rightPct = Prefs.rightPct(this) / 100f
             isl.customW = (Prefs.idleWdp(this) * d).toInt()
             isl.customH = (Prefs.idleHdp(this) * d).toInt()
+            HeadsUp.apply(this, !isl.isHidden)
         }
     }
 
@@ -382,6 +384,7 @@ class NotiListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         instance = null
+        HeadsUp.restore(this)          // 섬이 없으면 시스템 팝업을 되돌려야 알림을 놓치지 않음
         stopAll()
         island?.detach()
         island = null
@@ -413,6 +416,7 @@ class NotiListener : NotificationListenerService() {
 
     override fun onDestroy() {
         instance = null
+        HeadsUp.restore(this)
         stopAll()
         island?.detach()
         island = null
@@ -421,6 +425,7 @@ class NotiListener : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         try { untrackActivity(sbn.key) } catch (_: Exception) {}
+        try { endUrgent(sbn.key) } catch (_: Exception) {}
     }
 
     // 다른 앱 알림은 형식이 제각각이라, 하나가 이상해도 앱 전체가 멈추지 않게 감쌈
@@ -428,7 +433,65 @@ class NotiListener : NotificationListenerService() {
         try { handlePosted(sbn) } catch (_: Exception) {}
     }
 
+    // ======================= 급한 알림 (수신 전화·알람·타이머 종료) =======================
+
+    private val urgentKeys = HashSet<String>()
+
+    /**
+     * 전체화면 인텐트가 있는 알림(전화 수신, 울리는 알람·타이머)은 원래 화면 위 팝업으로 뜸.
+     * 시스템 팝업을 꺼 두었으면 이걸 놓치지 않도록, 고른 앱이 아니어도 섬에 버튼과 함께 계속 띄움.
+     */
+    private fun handleUrgent(sbn: StatusBarNotification): Boolean {
+        val n = sbn.notification ?: return false
+        if (n.fullScreenIntent == null) {
+            endUrgent(sbn.key)                   // 전화를 받아 일반 통화 알림으로 바뀐 경우
+            return false
+        }
+        if (!HeadsUp.suppressed(this) || sbn.packageName == packageName) return false
+        val ex = n.extras
+        val pkg = sbn.packageName
+        val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.takeIf { it.isNotBlank() }
+            ?: (ex.get("android.callPerson") as? android.app.Person)?.name?.toString()
+            ?: appLabel(pkg)
+        val text = (ex.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.takeIf { it.isNotBlank() })
+            ?: readMetric(ex)?.label ?: ""
+        val icon = n.getLargeIcon()?.loadDrawable(this) ?: appIcon(pkg)
+        val tap = n.contentIntent ?: n.fullScreenIntent
+        show(
+            IslandInfo(sbn.key, icon, title, text, trailing = appLabel(pkg),
+                onTap = { open(tap) }, actions = actionsOf(n, urgent = true), sticky = true)
+        )
+        urgentKeys.add(sbn.key)
+        return true
+    }
+
+    private fun endUrgent(key: String) {
+        if (!urgentKeys.remove(key)) return
+        val isl = island ?: return
+        isl.post { isl.dismissAlert(key) }
+    }
+
+    /**
+     * 카드에 넣을 버튼: 글을 써야 하는 답장 같은 건 빼고.
+     * CallStyle(전화)은 받기·거절이 actions가 아니라 extras에 들어 있어 따로 꺼냄.
+     */
+    @Suppress("DEPRECATION")
+    private fun actionsOf(n: Notification, urgent: Boolean = false): List<Pair<String, PendingIntent>> {
+        val ex = n.extras
+        val call = buildList {
+            (ex.get("android.declineIntent") as? PendingIntent)?.let { add(getString(R.string.decline) to it) }
+            (ex.get("android.hangUpIntent") as? PendingIntent)?.let { add(getString(R.string.hang_up) to it) }
+            (ex.get("android.answerIntent") as? PendingIntent)?.let { add(getString(R.string.answer) to it) }
+        }
+        if (call.isNotEmpty()) return call
+        return n.actions.orEmpty()
+            .filter { it.actionIntent != null && it.remoteInputs.isNullOrEmpty() && !it.title.isNullOrBlank() }
+            .map { it.title.toString() to it.actionIntent }
+            .take(if (urgent) 3 else 2)
+    }
+
     private fun handlePosted(sbn: StatusBarNotification) {
+        if (Prefs.enabled(this) && handleUrgent(sbn)) return
         if (trackActivity(sbn)) return
         if (shownActivities.contains(sbn.key)) untrackActivity(sbn.key)   // 진행이 끝난 알림
         if (!Prefs.enabled(this)) return
@@ -473,9 +536,7 @@ class NotiListener : NotificationListenerService() {
         val icon = n.getLargeIcon()?.loadDrawable(this) ?: appIcon(pkg)
         val pi = n.contentIntent
         // 입력창이 필요 없는 알림 버튼만 (예: 읽음 표시, 좋아요). 답장처럼 글을 써야 하는 건 제외
-        val actions = n.actions.orEmpty()
-            .filter { it.actionIntent != null && it.remoteInputs.isNullOrEmpty() && !it.title.isNullOrBlank() }
-            .map { it.title.toString() to it.actionIntent }
+        val actions = actionsOf(n)
         // 이 앱은 '내용 숨기기'로 해 두었으면 보낸 사람(제목)만 보이고 내용은 가림
         val shownText = if (pkg in Prefs.hiddenApps(this)) getString(R.string.hidden_msg) else text
         show(IslandInfo(sbn.key, icon, title, shownText, trailing = sub, onTap = pi?.let { p -> { open(p) } }, actions = actions))
@@ -506,6 +567,8 @@ class NotiListener : NotificationListenerService() {
         return try {
             OverlayIsland(this, getSystemService(WindowManager::class.java)).also {
                 it.pendingIntentSender = { pi -> open(pi) }
+                // 전체화면·가로에서 섬이 숨으면 시스템 팝업을 다시 켜서 알림을 놓치지 않게
+                it.onHiddenChanged = { h -> HeadsUp.apply(this, !h) }
                 it.attach()
                 island = it
                 it.post {

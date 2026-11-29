@@ -82,10 +82,10 @@
     <!-- 操作方法 -->
     <string name="sec_gestures">操作方法</string>
     <string name="g_where">アイランドはステータスバーの中にあるので、すぐ下をタッチして操作します</string>
-    <string name="g_tap">タップ</string>
-    <string name="g_tap_sum">アプリを開く</string>
-    <string name="g_hold">長押し · 下に引く</string>
-    <string name="g_hold_sum">展開（通知は全文とボタン）</string>
+    <string name="g_tap">タップ · 下に引く</string>
+    <string name="g_tap_sum">展開（通知カードは長押しで全文）</string>
+    <string name="g_hold">カード内のボタン</string>
+    <string name="g_hold_sum">開く、応答・拒否、一時停止など</string>
     <string name="g_up">上にスワイプ · 外側をタップ</string>
     <string name="g_up_sum">閉じる</string>
     <string name="g_side">左右にスワイプ</string>
@@ -129,4 +129,16 @@
     <string name="ev_on">オン</string>
     <string name="ev_earphones">イヤホン</string>
     <string name="ev_disconnected">切断</string>
+
+    <!-- 팝업 끄기·버튼 -->
+    <string name="open">開く</string>
+    <string name="answer">応答</string>
+    <string name="decline">拒否</string>
+    <string name="hang_up">切る</string>
+    <string name="hide_popups">従来のポップアップ通知をオフ</string>
+    <string name="hide_popups_sum">アイランドを使っている間、画面上部から降りてくる通知をオフにします。通知は通知シェードに残り、電話やアラームはボタン付きでアイランドに表示されます。</string>
+    <string name="hide_popups_need">PC から adb で一度だけ権限を付与する必要があります。下の「adb コマンドをコピー」をタップしてください。</string>
+    <string name="copy_adb">adb コマンドをコピー</string>
+    <string name="copy_adb_sum">スマートフォンを USB で接続した PC で実行してから戻ってください</string>
+    <string name="copied">コピーしました。PC のターミナルで実行してください</string>
 </resources>

@@ -82,10 +82,10 @@
     <!-- Gestures -->
     <string name="sec_gestures">Gestures</string>
     <string name="g_where">The island sits inside the status bar, so touch just below it</string>
-    <string name="g_tap">Tap</string>
-    <string name="g_tap_sum">Open the app</string>
-    <string name="g_hold">Long press · Pull down</string>
-    <string name="g_hold_sum">Expand (notifications show full text and buttons)</string>
+    <string name="g_tap">Tap · Pull down</string>
+    <string name="g_tap_sum">Expand (long-press a notification card to read all of it)</string>
+    <string name="g_hold">Buttons in the card</string>
+    <string name="g_hold_sum">Open, answer or decline, pause and more</string>
     <string name="g_up">Swipe up · Tap outside</string>
     <string name="g_up_sum">Collapse</string>
     <string name="g_side">Swipe left or right</string>
@@ -129,4 +129,16 @@
     <string name="ev_on">On</string>
     <string name="ev_earphones">Earphones</string>
     <string name="ev_disconnected">Disconnected</string>
+
+    <!-- 팝업 끄기·버튼 -->
+    <string name="open">Open</string>
+    <string name="answer">Answer</string>
+    <string name="decline">Decline</string>
+    <string name="hang_up">Hang up</string>
+    <string name="hide_popups">Turn off pop-up notifications</string>
+    <string name="hide_popups_sum">While the island is on, notifications don\'t drop down from the top of the screen. They stay in the notification shade. Calls and alarms show on the island with buttons.</string>
+    <string name="hide_popups_need">Needs a one-time permission from a PC with adb. Tap \'Copy adb command\' below.</string>
+    <string name="copy_adb">Copy adb command</string>
+    <string name="copy_adb_sum">Run it on a PC with the phone connected over USB, then come back</string>
+    <string name="copied">Copied. Run it in a terminal on your PC</string>
 </resources>

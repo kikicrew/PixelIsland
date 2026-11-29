@@ -215,6 +215,12 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     var glow = true
     private val tintBg = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT))
     private val tint = View(ctx)
+
+    /** 작은 섬이 처음 나타날 때, 섬 바로 아래(눌리는 곳)에 잠깐 보이는 작은 손잡이 */
+    private val hint = View(ctx).apply {
+        background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = 2f * ctx.resources.displayMetrics.density }
+        alpha = 0f
+    }
     private var alertAccent = Color.WHITE
 
     // 좌우로 밀거나 작은 원을 눌러 앞으로 가져온 항목
@@ -246,6 +252,8 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private val xText = TextView(ctx)
     private val xBig = TextView(ctx)
     private val xBar = ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal)
+    private val xActions = LinearLayout(ctx)
+    private var xActionsKey: Any? = null          // 버튼을 다시 만들 필요가 있는지 (매번 만들면 누르는 중에 사라짐)
 
     private val allViews: List<View> get() = listOf(compactView, eventView, alertView, mediaView, actView)
 
@@ -262,6 +270,11 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private var hiddenFullscreen = false
     private var landscape = false
     private val hidden: Boolean get() = hiddenFullscreen || landscape
+    /** 전체화면·가로라서 섬이 숨어 있는지 */
+    val isHidden: Boolean get() = hidden
+    /** 숨김 상태가 바뀔 때 (시스템 팝업을 다시 켜고 끄는 데 씀) */
+    var onHiddenChanged: ((Boolean) -> Unit)? = null
+    private var lastHidden = false
 
     private var animating = false
     private var anim: ValueAnimator? = null
@@ -297,7 +310,8 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
             when (shape) {
                 Shape.ALERT -> { (pop as? IslandInfo)?.onTap?.invoke(); dismissPop() }
                 Shape.EVENT -> dismissPop()
-                Shape.COMPACT -> open(primary())
+                // 작은 섬 탭 = 펼치기. 앱 열기는 펼친 카드 안의 '열기' 버튼으로 (실수로 앱이 열리지 않게)
+                Shape.COMPACT -> { openKey = primary()?.let { keyOf(it) }; refresh() }
                 Shape.EXPANDED -> { open(primary()); openKey = null; refresh() }
                 Shape.IDLE -> {}
             }
@@ -367,6 +381,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         buildMedia()
         buildActivity()
         addView(card, FrameLayout.LayoutParams(1, 1))
+        addView(hint, FrameLayout.LayoutParams(1, 1))
 
         // 전체화면(상태바 숨김)이면 섬도 숨김
         setOnApplyWindowInsetsListener { _, insets ->
@@ -472,6 +487,25 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
 
     private fun enqueue(item: Any, ms: Long) {
         if (hidden) return                         // 전체화면에서는 시스템 알림만
+        if (item is IslandInfo) {
+            // 같은 알림이 갱신됨(전화 시간, 메시지 추가 등): 자리를 지키고 내용만 바꿈
+            val cur = pop as? IslandInfo
+            if (cur != null && cur.key == item.key) {
+                pop = item
+                bindAlert(item)
+                if (!item.sticky && !alertLong) { removeCallbacks(popTimeout); postDelayed(popTimeout, ms) }
+                if (!animating && shape == Shape.ALERT && sizeFor(Shape.ALERT).h.roundToInt() != curH.roundToInt())
+                    transition(Shape.ALERT, force = true)
+                return
+            }
+            queue.removeAll { (it.first as? IslandInfo)?.key == item.key }
+            // 전화·알람은 줄 서지 않고 바로 앞으로
+            if (item.sticky) {
+                queue.addFirst(item to ms)
+                if (pop == null || (pop as? IslandInfo)?.sticky != true) nextPop()
+                return
+            }
+        }
         queue.addLast(item to ms)
         if (pop == null) nextPop()
     }
@@ -486,8 +520,14 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
             is EventInfo -> bindEvent(x)
         }
         removeCallbacks(popTimeout)
-        postDelayed(popTimeout, n.second)
+        if ((n.first as? IslandInfo)?.sticky != true) postDelayed(popTimeout, n.second)
         if (sameKind && shape == Shape.ALERT) transition(Shape.ALERT, force = true) else refresh()
+    }
+
+    /** 알림이 사라졌을 때 (전화를 받았거나 끊김, 알람을 끔) 그 카드도 닫음 */
+    fun dismissAlert(key: String) {
+        queue.removeAll { (it.first as? IslandInfo)?.key == key }
+        if ((pop as? IslandInfo)?.key == key) dismissPop()
     }
 
     private fun dismissPop() {
@@ -500,7 +540,6 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private fun resetAlertLong() {
         alertLong = false
         aBody.maxLines = 2
-        aActions.visibility = View.GONE
     }
 
     /** 알림 길게 누르기: 자동으로 닫히지 않고 전체 내용(최대 8줄)을 보여줌 */
@@ -509,7 +548,6 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         alertLong = true
         removeCallbacks(popTimeout)
         aBody.maxLines = 8
-        aActions.visibility = if (aActions.childCount > 0) View.VISIBLE else View.GONE
         transition(Shape.ALERT, force = true)
     }
 
@@ -583,6 +621,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         val fh = curH
         val ft = curTop
         val fr = curR
+        if (to == Shape.COMPACT && shape == Shape.IDLE) hintPending = true   // 새로 나타날 때만 손잡이 안내
         shape = to
 
         setWindow(max(fw, target.w).roundToInt() + slack * 2, max(fh + ft, target.h + target.top).roundToInt() + slack, touchable = true,
@@ -678,7 +717,37 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         val reach = if (s == Shape.COMPACT || s == Shape.EVENT) statusH - windowTop() + touchReach else 0
         setWindow(size.w.roundToInt() + margin * 2, max((size.h + size.top).roundToInt() + margin, reach), extra = kotlin.math.abs(size.off).roundToInt(),
             touchable = s != Shape.IDLE, watchOutside = s == Shape.EXPANDED || (s == Shape.ALERT && alertLong))
+        if (s == Shape.COMPACT && hintPending) { hintPending = false; showHint() } else if (s != Shape.COMPACT) hideHint()
         updateBubble()
+    }
+
+    // ======================= 누를 곳 안내 =======================
+
+    private var hintPending = false
+    private val hintFade = Runnable { hint.animate().alpha(0f).setDuration(400).start() }
+
+    private fun showHint() {
+        if (hidden || statusH <= 0) return
+        placeHint()
+        removeCallbacks(hintFade)
+        hint.animate().cancel()
+        hint.animate().alpha(0.55f).setDuration(250).start()
+        postDelayed(hintFade, 2600)
+    }
+
+    private fun hideHint() {
+        removeCallbacks(hintFade)
+        if (hint.alpha > 0f) hint.animate().alpha(0f).setDuration(150).start()
+    }
+
+    private fun placeHint() {
+        val w = dpi(36)
+        hint.layoutParams = (hint.layoutParams as FrameLayout.LayoutParams).apply {
+            width = w
+            height = dpi(4)
+            leftMargin = hole.centerX() - winX - w / 2
+            topMargin = statusH - windowTop() + dpi(8)
+        }
     }
 
     private fun setWindow(w: Int, h: Int, extra: Int = 0, touchable: Boolean, watchOutside: Boolean = false) {
@@ -771,6 +840,10 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     }
 
     private fun applyHidden() {
+        if (hidden != lastHidden) {
+            lastHidden = hidden
+            onHiddenChanged?.invoke(hidden)
+        }
         animate().cancel()
         animate().alpha(if (hidden) 0f else 1f).setDuration(if (hidden) 150L else 260L).start()
         if (hidden) {
@@ -930,7 +1003,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         col.addView(aBody)
         alertRow.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
-        // 길게 눌렀을 때만 보이는 알림 버튼 (예: 읽음, 좋아요)
+        // 알림 버튼 줄 (예: 읽음, 받기·거절, 열기)
         aActions.orientation = LinearLayout.HORIZONTAL
         aActions.visibility = View.GONE
         alertView.addView(aActions, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dpi(12) })
@@ -1033,6 +1106,9 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         xBar.max = 100
         xBar.progressBackgroundTintList = ColorStateList.valueOf(Color.parseColor("#3AFFFFFF"))
         actView.addView(xBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpi(5)).apply { topMargin = dpi(14) })
+        // 버튼 줄: 앱 버튼(일시중지·1분 추가 등) + 열기
+        xActions.orientation = LinearLayout.HORIZONTAL
+        actView.addView(xActions, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dpi(14) })
         card.addView(actView, topCenter(dpi(300), ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
@@ -1102,6 +1178,23 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
                 if (p.progress >= 0) xBar.progress = p.progress
                 xBar.progressTintList = ColorStateList.valueOf(p.accent)
                 xBar.indeterminateTintList = ColorStateList.valueOf(p.accent)
+                val sig = p.key to (p.actions.map { it.first } + (p.open != null))
+                if (sig != xActionsKey) {
+                    xActionsKey = sig
+                    val buttons = p.actions.take(2).map { (label, pi) ->
+                        Triple(label, kindOf(label)) { pendingIntentSender?.invoke(pi); Unit }
+                    } + listOfNotNull(p.open?.let { pi ->
+                        Triple(context.getString(R.string.open), BtnKind.PRIMARY) { pendingIntentSender?.invoke(pi); Unit }
+                    })
+                    // 앱 버튼은 눌러도 카드를 그대로 두고(타이머 1분 추가 등), 열기는 카드를 접음
+                    fillButtons(xActions, buttons) { }
+                    xActions.getChildAt(xActions.childCount - 1)?.takeIf { p.open != null }?.setOnClickListener {
+                        performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                        pendingIntentSender?.invoke(p.open)
+                        openKey = null
+                        refresh()
+                    }
+                }
             }
         }
     }
@@ -1121,6 +1214,58 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         }
     }
 
+    private enum class BtnKind { TONAL, PRIMARY, GOOD, BAD }
+
+    /** 받기는 초록, 거절·끊기는 빨강 */
+    private fun kindOf(label: String) = when (label) {
+        context.getString(R.string.answer) -> BtnKind.GOOD
+        context.getString(R.string.decline), context.getString(R.string.hang_up) -> BtnKind.BAD
+        else -> BtnKind.TONAL
+    }
+
+    /**
+     * 카드 아래 버튼 줄. 눌러야 할 곳이 바로 보이도록 둥근 버튼으로.
+     * after: 버튼을 누른 뒤 할 일 (카드 닫기·접기)
+     */
+    private fun fillButtons(row: LinearLayout, buttons: List<Triple<String, BtnKind, () -> Unit>>, after: () -> Unit) {
+        row.removeAllViews()
+        val acc = PixelStyle.accent(context)
+        buttons.forEachIndexed { i, (label, kind, action) ->
+            val (bgc, fg) = when (kind) {
+                BtnKind.PRIMARY -> acc to PixelStyle.onAccent(context)
+                BtnKind.GOOD -> PixelStyle.GREEN to Color.BLACK
+                BtnKind.BAD -> PixelStyle.ERROR to Color.BLACK
+                BtnKind.TONAL -> withAlpha(Color.WHITE, 0x24) to Color.WHITE
+            }
+            row.addView(TextView(context).apply {
+                text = label
+                textSize = 14f
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                typeface = PixelStyle.text(500)
+                setTextColor(fg)
+                background = GradientDrawable().apply { setColor(bgc); cornerRadius = dp(22f) }
+                setPadding(dpi(10), dpi(12), dpi(10), dpi(12))
+                setOnTouchListener { v, e ->
+                    when (e.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(90).start()
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> v.animate().scaleX(1f).scaleY(1f).setDuration(200).start()
+                    }
+                    false
+                }
+                setOnClickListener {
+                    performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                    action()
+                    after()
+                }
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                if (i > 0) marginStart = dpi(8)
+            })
+        }
+        row.visibility = if (row.childCount > 0) View.VISIBLE else View.GONE
+    }
+
     private fun bindAlert(info: IslandInfo) {
         card.contentDescription = listOfNotNull(info.trailing, info.title, info.text.takeIf { it.isNotEmpty() }).joinToString(", ")
         aIcon.setImageDrawable(info.icon)
@@ -1128,27 +1273,12 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         aTitle.text = info.title
         aApp.text = if (info.trailing.isNullOrEmpty()) context.getString(R.string.now) else "${info.trailing} · ${context.getString(R.string.now)}"
         aApp.visibility = View.VISIBLE
-        aActions.removeAllViews()
-        info.actions.take(3).forEachIndexed { i, (label, pi) ->
-            aActions.addView(TextView(context).apply {
-                text = label
-                textSize = 14f
-                gravity = Gravity.CENTER
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                typeface = PixelStyle.text(500)
-                setTextColor(PixelStyle.accent(context))
-                background = GradientDrawable().apply { setColor(withAlpha(PixelStyle.accent(context), 0x2E)); cornerRadius = dp(20f) }
-                setPadding(dpi(10), dpi(10), dpi(10), dpi(10))
-                setOnClickListener {
-                    performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                    pendingIntentSender?.invoke(pi)
-                    dismissPop()
-                }
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                if (i > 0) marginStart = dpi(8)
-            })
-        }
+        // 카드 아래 버튼은 항상 보임: 앱 버튼(읽음, 받기·거절 등) + 열기
+        val open = info.onTap
+        val buttons = info.actions.take(if (open != null) 2 else 3).map { (label, pi) ->
+            Triple(label, kindOf(label)) { pendingIntentSender?.invoke(pi); Unit }
+        } + listOfNotNull(open?.let { Triple(context.getString(R.string.open), BtnKind.PRIMARY, it) })
+        fillButtons(aActions, buttons) { dismissPop() }
         aBody.text = info.text
         aBody.visibility = if (info.text.isEmpty()) View.GONE else View.VISIBLE
     }
@@ -1399,6 +1529,16 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (pressed) releasePress()
             }
         }
+        // 알림 카드를 만지는 동안은 저절로 닫히지 않게, 손을 떼면 조금 더 보여줌
+        if (shape == Shape.ALERT) {
+            val info = pop as? IslandInfo
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> removeCallbacks(popTimeout)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                    if (info != null && !info.sticky && !alertLong) { removeCallbacks(popTimeout); postDelayed(popTimeout, 2500) }
+            }
+        }
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) hideHint()
         return super.dispatchTouchEvent(ev)
     }
 

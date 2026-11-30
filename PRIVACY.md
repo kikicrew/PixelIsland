@@ -10,7 +10,7 @@ Camera Island(이하 "앱")는 휴대폰 카메라 주변에 알림과 재생 �
 - 사용자가 직접 고른 앱 알림의 제목, 내용, 보낸 사람 이름, 아이콘, 알림 버튼
 - 재생 중인 음악·영상의 제목, 가수, 앨범아트, 재생 위치
 - 타이머·다운로드·내비게이션·통화처럼 진행 중인 알림의 진행 상태
-- 충전 상태, 배터리 잔량, 소리 모드, 이어폰 연결 여부
+- 소리 모드, 이어폰 연결 여부
 - 알림 받을 앱을 고르기 위한 설치된 앱 목록(이름·아이콘)
 
 **정보를 쓰는 방법**
@@ -35,7 +35,7 @@ Camera Island(이하 "앱")는 휴대폰 카메라 주변에 알림과 재생 �
 
 Camera Island ("the app") shows notifications and playback information around the phone's camera cutout.
 
-**What the app reads**: the title, text, sender, icon and actions of notifications from apps you choose; the title, artist, artwork and position of playing media; the progress of ongoing notifications (timers, downloads, navigation, calls); charging state, battery level, ringer mode and headphone connection; and the list of installed apps (name and icon) so you can choose which ones to show.
+**What the app reads**: the title, text, sender, icon and actions of notifications from apps you choose; the title, artist, artwork and position of playing media; the progress of ongoing notifications (timers, downloads, navigation, calls); ringer mode and headphone connection; and the list of installed apps (name and icon) so you can choose which ones to show.
 
 **How it is used**: only on your device, only to display it briefly in the island. Notification content is never stored or logged. Nothing is sent to any server or third party; the app has no internet permission and contains no ads, analytics or tracking.
 

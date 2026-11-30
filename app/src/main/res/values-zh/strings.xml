@@ -31,7 +31,7 @@
     <string name="activities">进行中的任务</string>
     <string name="activities_sum">计时器、下载、导航、通话</string>
     <string name="events">系统提示</string>
-    <string name="events_sum">充电、静音和振动、耳机连接</string>
+    <string name="events_sum">静音和振动、耳机连接</string>
     <string name="unlock">解锁动画</string>
     <string name="unlock_sum">解锁时显示锁打开的动画</string>
     <string name="skip_quiet">隐藏静默通知</string>
@@ -121,8 +121,6 @@
     <string name="now">现在</string>
     <string name="playing_desc">正在播放：%1$s</string>
     <string name="hidden_msg">有新消息</string>
-    <string name="ev_charging">正在充电</string>
-    <string name="ev_low">电量不足</string>
     <string name="ev_silent">静音</string>
     <string name="ev_vibrate">振动</string>
     <string name="ev_sound">响铃</string>

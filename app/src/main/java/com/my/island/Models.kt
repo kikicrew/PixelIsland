@@ -22,18 +22,16 @@ data class IslandInfo(
     val sticky: Boolean = false,    // 전화·알람처럼 알림이 사라질 때까지 계속 보임
 )
 
-/** 충전·무음·이어폰 같은 짧은 시스템 표시 (작은 섬 좌우에 글자) */
+/** 무음·이어폰 같은 짧은 시스템 표시 (작은 섬 좌우에 글자) */
 data class EventInfo(
-    val label: String,              // 카메라 왼쪽 (예: "충전 중")
-    val value: String,              // 카메라 오른쪽 (예: "85%")
+    val label: String,              // 카메라 왼쪽 (예: "무음")
+    val value: String,              // 카메라 오른쪽 (예: "켜짐")
     val color: Int = Color.WHITE,   // 오른쪽 글자·테두리 색
-    val kind: Int = TEXT,           // TEXT / BATTERY(배터리 그림이 차오름) / UNLOCK(자물쇠가 열림)
-    val level: Int = -1,            // BATTERY일 때 %
+    val kind: Int = TEXT,           // TEXT / UNLOCK(자물쇠가 열림)
     val icon: Int = 0,              // 왼쪽 아이콘 (drawable 리소스, 0이면 없음)
 ) {
     companion object {
         const val TEXT = 0
-        const val BATTERY = 1
         const val UNLOCK = 2
     }
 }

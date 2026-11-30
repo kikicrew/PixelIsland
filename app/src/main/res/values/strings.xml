@@ -31,7 +31,7 @@
     <string name="activities">Ongoing tasks</string>
     <string name="activities_sum">Timers, downloads, navigation, calls</string>
     <string name="events">System events</string>
-    <string name="events_sum">Charging, silent and vibrate, earphones connected</string>
+    <string name="events_sum">Silent and vibrate, earphones connected</string>
     <string name="unlock">Unlock animation</string>
     <string name="unlock_sum">A lock opens when you unlock the phone</string>
     <string name="skip_quiet">Hide silent notifications</string>
@@ -121,8 +121,6 @@
     <string name="now">now</string>
     <string name="playing_desc">Playing: %1$s</string>
     <string name="hidden_msg">New message</string>
-    <string name="ev_charging">Charging</string>
-    <string name="ev_low">Battery low</string>
     <string name="ev_silent">Silent</string>
     <string name="ev_vibrate">Vibrate</string>
     <string name="ev_sound">Sound</string>

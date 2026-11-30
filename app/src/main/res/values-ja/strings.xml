@@ -31,7 +31,7 @@
     <string name="activities">進行中の作業</string>
     <string name="activities_sum">タイマー・ダウンロード・ナビ・通話</string>
     <string name="events">システム表示</string>
-    <string name="events_sum">充電、マナー・バイブ、イヤホンの接続</string>
+    <string name="events_sum">マナー・バイブ、イヤホンの接続</string>
     <string name="unlock">ロック解除アニメーション</string>
     <string name="unlock_sum">ロックを解除すると鍵が開きます</string>
     <string name="skip_quiet">サイレント通知を隠す</string>
@@ -121,8 +121,6 @@
     <string name="now">今</string>
     <string name="playing_desc">再生中: %1$s</string>
     <string name="hidden_msg">新しいメッセージがあります</string>
-    <string name="ev_charging">充電中</string>
-    <string name="ev_low">バッテリー残量低下</string>
     <string name="ev_silent">マナー</string>
     <string name="ev_vibrate">バイブ</string>
     <string name="ev_sound">サウンド</string>

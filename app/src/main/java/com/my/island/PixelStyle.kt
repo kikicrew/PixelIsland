@@ -46,6 +46,6 @@ object PixelStyle {
     fun tonal(ctx: Context) = sys(ctx, android.R.color.system_neutral2_800, "#2E3036")
 
     // Material 3 고정 색
-    val GREEN = Color.parseColor("#6DD58C")     // 충전·통화
+    val GREEN = Color.parseColor("#6DD58C")     // 통화
     val ERROR = Color.parseColor("#F2B8B5")     // 배터리 부족
 }

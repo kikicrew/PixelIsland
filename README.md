@@ -10,7 +10,7 @@ Made for the Pixel 8 Pro (Android 17). The app is available in English, Korean, 
 - New notifications from the apps you choose (for chat apps like KakaoTalk, the sender and the latest message)
 - Music that's playing: album art, title and a waveform. Expanded: playback position and controls
 - Ongoing tasks: timers, downloads, navigation and calls (including Android 17 timers)
-- Charging, low battery, silent / vibrate / sound, earphones connected
+- Silent / vibrate / sound, earphones connected
 - When two things are going on, the second one appears as a small circle next to the island
 - With **Turn off pop-up notifications**, notifications no longer drop down from the top of the screen while the island is on (they stay in the shade). Incoming calls, alarms and timers that go off appear on the island with Answer / Decline and other buttons. The pop-ups come back automatically during full-screen apps, in landscape, or when the island is turned off. This changes a system setting, so it needs the adb permission described under Install.
 

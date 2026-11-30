@@ -11,7 +11,6 @@ import android.content.IntentFilter
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
-import android.os.BatteryManager
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.media.MediaMetadata
@@ -178,7 +177,7 @@ class NotiListener : NotificationListenerService() {
         return Color.HSVToColor(hsv)
     }
 
-    // ======================= 시스템 이벤트 (충전·무음·이어폰) =======================
+    // ======================= 시스템 이벤트 (무음·이어폰·잠금 해제) =======================
 
     private var eventsOn = false
     private var audioReady = false
@@ -193,20 +192,8 @@ class NotiListener : NotificationListenerService() {
             }
             if (!Prefs.enabled(this@NotiListener) || !Prefs.events(this@NotiListener)) return
             when (i.action) {
-                Intent.ACTION_POWER_CONNECTED -> {
-                    val level = batteryLevel()
-                    event(
-                        EventInfo(getString(R.string.ev_charging), if (level >= 0) "$level%" else "", PixelStyle.GREEN, icon = R.drawable.ic_bolt,
-                            kind = EventInfo.BATTERY, level = level),
-                        2800
-                    )
-                }
                 Intent.ACTION_USER_PRESENT -> if (Prefs.unlock(this@NotiListener)) {
                     event(EventInfo("", "", Color.WHITE, kind = EventInfo.UNLOCK), 1200)
-                }
-                Intent.ACTION_BATTERY_LOW -> {
-                    val level = batteryLevel()
-                    event(EventInfo(getString(R.string.ev_low), if (level >= 0) "$level%" else "", PixelStyle.ERROR, icon = R.drawable.ic_battery_alert))
                 }
                 AudioManager.RINGER_MODE_CHANGED_ACTION -> when (i.getIntExtra(AudioManager.EXTRA_RINGER_MODE, -1)) {
                     AudioManager.RINGER_MODE_SILENT -> event(EventInfo(getString(R.string.ev_silent), getString(R.string.ev_on), PixelStyle.accent3(this@NotiListener), icon = R.drawable.ic_bell_off))
@@ -238,11 +225,6 @@ class NotiListener : NotificationListenerService() {
         else -> Build.VERSION.SDK_INT >= 31 && (d.type == AudioDeviceInfo.TYPE_BLE_HEADSET)
     }
 
-    private fun batteryLevel(): Int {
-        val bm = getSystemService(BatteryManager::class.java)
-        return bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
-    }
-
     private fun event(e: EventInfo, ms: Long = 2200) {
         val isl = ensureIsland() ?: return
         isl.post { isl.event(e, ms) }
@@ -252,11 +234,9 @@ class NotiListener : NotificationListenerService() {
         if (eventsOn) return
         eventsOn = true
         val f = IntentFilter().apply {
-            addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_USER_PRESENT)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
-            addAction(Intent.ACTION_BATTERY_LOW)
             addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
         }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(systemReceiver, f, Context.RECEIVER_NOT_EXPORTED)

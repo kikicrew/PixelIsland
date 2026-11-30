@@ -6,9 +6,9 @@ Pixel 8 Pro(Android 17)에서 카메라 펀치홀 주변에 아이폰 다이나�
 ## 구조 (app/src/main/java/com/my/island)
 - `NotiListener.kt` — NotificationListenerService. 앱의 중심.
   섬(OverlayIsland)을 만들고, 고른 앱 알림 → 알림 카드, MediaSession → 음악 섬,
-  진행 중 알림(타이머·다운로드·내비·통화) → 작은 섬, 충전·무음·이어폰·잠금해제·화면 켜짐/꺼짐 이벤트를 처리.
+  진행 중 알림(타이머·다운로드·내비·통화) → 작은 섬, 무음·이어폰·잠금해제·화면 켜짐/꺼짐 이벤트를 처리.
   별도 상주 서비스 없이 리스너가 살아 있는 동안 섬도 유지됨.
-- `OverlayIsland.kt` — TYPE_APPLICATION_OVERLAY 창. 상태: IDLE(카메라 링) / COMPACT(음악·작업) / EXPANDED(펼친 음악·작업) / ALERT(알림 카드) / EVENT(충전 등).
+- `OverlayIsland.kt` — TYPE_APPLICATION_OVERLAY 창. 상태: IDLE(카메라 링) / COMPACT(음악·작업) / EXPANDED(펼친 음악·작업) / ALERT(알림 카드) / EVENT(무음·이어폰 등).
   창 크기는 전환 전에 한 번 키우고 애니메이션은 창 안 card 뷰에서 처리(끊김 방지).
   가로·세로 다른 스프링(젤리), 흐림 전환, 누름 효과, 제스처(탭·길게·아래로 당기기·위로 밀기·좌우 밀기),
   두 번째 항목은 떨어진 작은 원(Bubble, 별도 창). 음악 섬은 좌우 비대칭(왼쪽 제목, 오른쪽 파형)으로 상태바 아이콘을 피함.

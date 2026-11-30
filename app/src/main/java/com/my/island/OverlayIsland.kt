@@ -51,7 +51,7 @@ import kotlin.math.sqrt
  *  COMPACT   진행 중인 것 1개: 왼쪽 그림 + 오른쪽 글자/파형 (탭 = 열기, 길게 = 펼치기)
  *            2개 이상이면 두 번째는 섬 오른쪽에 떨어진 작은 원으로
  *  EXPANDED  펼친 음악 또는 펼친 진행 작업 (바깥 터치·위로 밀기 = 접기)
- *  ALERT     알림 카드 / EVENT 충전·무음·이어폰 표시. 끝나면 이전 상태로
+ *  ALERT     알림 카드 / EVENT 무음·이어폰·잠금 해제 표시. 끝나면 이전 상태로
  *
  *  전체화면(상태바 숨김)·가로 화면에서는 자동으로 숨음
  */
@@ -234,7 +234,6 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     private val eValue = TextView(ctx)
     private val eLock = LockView(ctx)
     private val eIcon = ImageView(ctx)
-    private val eBattery = BatteryView(ctx)
 
     // 색 효과: 테두리(keyline)와 펼친 카드 뒤 은은한 색
     /** 테두리·배경 빛 효과 켜기 */
@@ -442,7 +441,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     /** 알림 카드. 여러 개면 차례대로 */
     fun alert(info: IslandInfo, durationMs: Long = 4000) = enqueue(info, durationMs)
 
-    /** 충전·무음·이어폰 같은 짧은 표시 */
+    /** 무음·이어폰 같은 짧은 표시 */
     fun event(info: EventInfo, durationMs: Long = 2200) = enqueue(info, durationMs)
 
     /** 음악 상태 (null = 끝) */
@@ -995,7 +994,6 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         eventView.addView(eLabel)
         eventView.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
         eventView.addView(eValue)
-        eventView.addView(eBattery, LinearLayout.LayoutParams(dpi(26), dpi(12)).apply { marginStart = dpi(6) })
         card.addView(eventView, topCenter(dpi(260), dpi(30)))
     }
 
@@ -1321,9 +1319,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
             eIcon.setColorFilter(e.color)
             eIcon.visibility = View.VISIBLE
         } else eIcon.visibility = View.GONE
-        eBattery.visibility = if (e.kind == EventInfo.BATTERY) View.VISIBLE else View.GONE
         if (e.kind == EventInfo.UNLOCK) eLock.playOpen()
-        if (e.kind == EventInfo.BATTERY) { eBattery.color = e.color; eBattery.fillTo(e.level) }
         eventView.layoutParams = (eventView.layoutParams as FrameLayout.LayoutParams).apply { width = eventWidth() }
     }
 

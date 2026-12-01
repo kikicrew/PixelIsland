@@ -21,8 +21,16 @@ object HeadsUp {
     fun canWrite(ctx: Context) =
         ctx.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
 
-    /** 지금 시스템 팝업이 꺼져 있는지 (이 앱이 끈 것) */
-    fun suppressed(ctx: Context) = Prefs.savedHeadsUp(ctx) >= 0
+    /**
+     * 지금 시스템 팝업이 꺼져 있는지. 저장해 둔 값이 아니라 실제 설정을 봄:
+     * 앱을 다시 설치해 기록이 사라졌어도 전화·알람을 섬에 띄울 수 있게.
+     */
+    fun suppressed(ctx: Context) = try {
+        Settings.Global.getInt(ctx.contentResolver, KEY, 1) == 0
+    } catch (_: Exception) { false }
+
+    /** 권한이 없을 때 PC에서 팝업을 되돌리는 명령 */
+    const val RESTORE_CMD = "adb shell settings put global $KEY 1"
 
     /**
      * 섬 상태에 맞게 시스템 팝업을 끄거나 되돌림.
@@ -30,7 +38,7 @@ object HeadsUp {
      */
     fun apply(ctx: Context, islandVisible: Boolean) {
         if (!canWrite(ctx)) return
-        val want = islandVisible && Prefs.enabled(ctx) && Prefs.hidePopups(ctx)
+        val want = islandVisible && Settings.canDrawOverlays(ctx) && Prefs.enabled(ctx) && Prefs.hidePopups(ctx)
         try {
             val cr = ctx.contentResolver
             if (want) {
@@ -56,5 +64,29 @@ object HeadsUp {
         } catch (_: Exception) {
         }
         Prefs.setSavedHeadsUp(ctx, -1)
+    }
+
+    /** 사용자가 직접 '팝업 끄기'를 껐을 때: 누가 껐는지 기록이 없어도 팝업을 켬 */
+    fun forceOn(ctx: Context) {
+        if (!canWrite(ctx)) return
+        try {
+            Settings.Global.putInt(ctx.contentResolver, KEY, 1)
+            Prefs.setSavedHeadsUp(ctx, -1)
+        } catch (_: Exception) {
+        }
+    }
+
+    private var guarded = false
+
+    /** 앱이 오류로 멈추면 죽기 전에 팝업부터 되돌림 (강제 종료·삭제 때는 실행될 수 없음) */
+    fun guardCrash(ctx: Context) {
+        if (guarded) return
+        guarded = true
+        val app = ctx.applicationContext
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            try { restore(app) } catch (_: Throwable) {}
+            prev?.uncaughtException(t, e)
+        }
     }
 }

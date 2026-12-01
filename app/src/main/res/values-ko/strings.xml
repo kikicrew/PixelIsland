@@ -18,7 +18,7 @@
 
     <!-- 알림 접근 안내 -->
     <string name="disclosure_title">알림 접근 권한 안내</string>
-    <string name="disclosure_msg">Camera Island는 카메라 주변 섬에 알림을 보여주기 위해 다음 정보를 읽어요.\n\n• 내가 고른 앱 알림의 제목·내용·보낸 사람·아이콘\n• 재생 중인 음악의 제목·가수·앨범아트\n• 타이머·다운로드처럼 진행 중인 알림의 진행 상태\n\n읽은 내용은 섬에 잠깐 보여줄 때만 휴대폰 안에서 쓰고, 저장하거나 밖으로 보내지 않아요. 인터넷 권한도 없어요.\n\n다음 화면에서 Camera Island를 켜 주세요.</string>
+    <string name="disclosure_msg">Camera Island는 카메라 주변 섬에 알림을 보여주기 위해 다음 정보를 읽어요.\n\n• 내가 고른 앱 알림의 제목·내용·보낸 사람·아이콘 (팝업을 꺼 두면 모든 앱에서 울리는 전화·알람·타이머도)\n• 재생 중인 음악의 제목·가수·앨범아트\n• 타이머·다운로드처럼 진행 중인 알림의 진행 상태\n\n읽은 내용은 섬에 잠깐 보여줄 때만 휴대폰 안에서 쓰고, 저장하거나 밖으로 보내지 않아요. 인터넷 권한도 없어요.\n\n다음 화면에서 Camera Island를 켜 주세요.</string>
     <string name="agree_continue">동의하고 계속</string>
     <string name="cancel">취소</string>
 
@@ -139,4 +139,6 @@
     <string name="copy_adb">adb 명령 복사</string>
     <string name="copy_adb_sum">폰을 USB로 연결한 PC에서 실행한 뒤 돌아오세요</string>
     <string name="copied">복사했어요. PC 터미널에서 실행하세요</string>
+    <string name="restore_popups">시스템 팝업이 꺼져 있어요</string>
+    <string name="restore_popups_sum">다시 설치하기 전에 꺼진 상태로 남았을 수 있어요. 누르면 팝업을 켜는 adb 명령을 복사해요</string>
 </resources>

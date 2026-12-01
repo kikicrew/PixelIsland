@@ -34,6 +34,8 @@
    ```
    adb shell pm grant com.my.island android.permission.WRITE_SECURE_SETTINGS
    ```
+   如果在弹出通知关闭时卸载或强行停止应用，弹出通知可能会保持关闭。用 `adb shell settings put global heads_up_notifications_enabled 1` 重新开启。
+   卸载前请先在应用中关掉**关闭原有的弹出通知**开关。
 6. 安装完成后，可以关闭 USB 调试和开发者选项。
 
 ## 首次设置

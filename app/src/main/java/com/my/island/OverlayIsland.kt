@@ -299,6 +299,8 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     val isHidden: Boolean get() = hidden
     /** 숨김 상태가 바뀔 때 (시스템 팝업을 다시 켜고 끄는 데 씀) */
     var onHiddenChanged: ((Boolean) -> Unit)? = null
+    /** 전화·알람 카드를 사용자가 닫았을 때 (알림은 아직 살아 있을 수 있음) */
+    var onStickyClosed: ((String) -> Unit)? = null
     private var lastHidden = false
 
     private var animating = false
@@ -552,14 +554,16 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
     /** 알림이 사라졌을 때 (전화를 받았거나 끊김, 알람을 끔) 그 카드도 닫음 */
     fun dismissAlert(key: String) {
         queue.removeAll { (it.first as? IslandInfo)?.key == key }
-        if ((pop as? IslandInfo)?.key == key) dismissPop()
+        if ((pop as? IslandInfo)?.key == key) dismissPop(byUser = false)
     }
 
-    private fun dismissPop() {
+    private fun dismissPop(byUser: Boolean = true) {
         removeCallbacks(popTimeout)
+        val closed = (pop as? IslandInfo)?.takeIf { it.sticky && byUser }
         pop = null
         resetAlertLong()
         refresh()
+        closed?.let { onStickyClosed?.invoke(it.key) }
     }
 
     private fun resetAlertLong() {

@@ -18,7 +18,7 @@
 
     <!-- Notification access disclosure -->
     <string name="disclosure_title">About notification access</string>
-    <string name="disclosure_msg">To show notifications on the island around your camera, Camera Island reads:\n\n• Title, text, sender and icon of notifications from the apps you choose\n• Title, artist and album art of the music that\'s playing\n• Progress of ongoing notifications such as timers and downloads\n\nThis is used only on your phone, only while it\'s shown on the island. It is never stored or sent anywhere, and the app has no internet permission.\n\nOn the next screen, turn on Camera Island.</string>
+    <string name="disclosure_msg">To show notifications on the island around your camera, Camera Island reads:\n\n• Title, text, sender and icon of notifications from the apps you choose, and of ringing calls, alarms and timers from any app while pop-ups are off\n• Title, artist and album art of the music that\'s playing\n• Progress of ongoing notifications such as timers and downloads\n\nThis is used only on your phone, only while it\'s shown on the island. It is never stored or sent anywhere, and the app has no internet permission.\n\nOn the next screen, turn on Camera Island.</string>
     <string name="agree_continue">Agree and continue</string>
     <string name="cancel">Cancel</string>
 
@@ -139,4 +139,6 @@
     <string name="copy_adb">Copy adb command</string>
     <string name="copy_adb_sum">Run it on a PC with the phone connected over USB, then come back</string>
     <string name="copied">Copied. Run it in a terminal on your PC</string>
+    <string name="restore_popups">Pop-ups are still off</string>
+    <string name="restore_popups_sum">The app turned them off before it was reinstalled. Tap to copy the adb command that turns them back on</string>
 </resources>

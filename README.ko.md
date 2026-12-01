@@ -34,6 +34,8 @@ Pixel 8 Pro(Android 17)에 맞춰 만들었고, 앱은 한국어·영어·일본
    ```
    adb shell pm grant com.my.island android.permission.WRITE_SECURE_SETTINGS
    ```
+   팝업이 꺼진 상태에서 앱을 지우거나 강제 종료하면 팝업이 꺼진 채로 남을 수 있어요. `adb shell settings put global heads_up_notifications_enabled 1` 명령으로 다시 켜요.
+   앱을 지우기 전에는 앱에서 **기존 팝업 알림 끄기** 스위치를 먼저 꺼 주세요.
 6. 설치가 끝나면 USB 디버깅과 개발자 옵션은 다시 꺼도 돼요.
 
 ## 처음 설정

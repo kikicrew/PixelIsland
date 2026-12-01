@@ -34,6 +34,8 @@ Pixel 8 Pro（Android 17）向けに作りました。アプリは日本語・�
    ```
    adb shell pm grant com.my.island android.permission.WRITE_SECURE_SETTINGS
    ```
+   ポップアップがオフのままアプリを削除・強制停止すると、オフのまま残ることがあります。`adb shell settings put global heads_up_notifications_enabled 1` で元に戻せます。
+   アプリを削除する前に、アプリの**従来のポップアップ通知をオフ**のスイッチを切ってください。
 6. 終わったら USB デバッグと開発者向けオプションはオフに戻して構いません。
 
 ## 初期設定

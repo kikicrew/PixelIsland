@@ -136,10 +136,15 @@ class MainActivity : Activity() {
             switchRow(g, getString(R.string.hide_popups),
                 getString(if (hadWrite) R.string.hide_popups_sum else R.string.hide_popups_need), Prefs.hidePopups(this)) {
                 Prefs.setHidePopups(this, it)
-                if (!it) HeadsUp.restore(this)
+                if (!it) HeadsUp.forceOn(this)
                 NotiListener.instance?.applySettings()
             }
-            if (!hadWrite) actionRow(g, getString(R.string.copy_adb), getString(R.string.copy_adb_sum)) { copyAdb() }
+            if (!hadWrite) actionRow(g, getString(R.string.copy_adb), getString(R.string.copy_adb_sum)) {
+                copyCmd("adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS")
+            }
+            // 다시 설치해서 권한이 없는데 팝업이 꺼진 채 남은 경우: 되돌리는 명령
+            if (!hadWrite && HeadsUp.suppressed(this))
+                actionRow(g, getString(R.string.restore_popups), getString(R.string.restore_popups_sum)) { copyCmd(HeadsUp.RESTORE_CMD) }
             switchRow(g, getString(R.string.music), getString(R.string.music_sum), Prefs.music(this)) {
                 Prefs.setMusic(this, it); NotiListener.instance?.refreshMedia()
             }
@@ -294,9 +299,8 @@ class MainActivity : Activity() {
 
     private var hadWrite = false
 
-    /** 팝업 끄기 권한을 주는 adb 명령을 클립보드에 */
-    private fun copyAdb() {
-        val cmd = "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
+    /** adb 명령을 클립보드에 */
+    private fun copyCmd(cmd: String) {
         getSystemService(android.content.ClipboardManager::class.java)
             .setPrimaryClip(android.content.ClipData.newPlainText("adb", cmd))
         toast(getString(R.string.copied))
@@ -310,6 +314,8 @@ class MainActivity : Activity() {
         if (NotiListener.isGranted(this) && NotiListener.instance == null) {
             NotificationListenerService.requestRebind(ComponentName(this, NotiListener::class.java))
         }
+        // 섬을 띄울 수 없는 상태면 팝업을 꺼 두지 않음
+        if (!NotiListener.isGranted(this) || !Settings.canDrawOverlays(this)) HeadsUp.restore(this)
         NotiListener.instance?.applySettings()
         renderStatus()
     }

@@ -18,7 +18,7 @@
 
     <!-- 通知使用权说明 -->
     <string name="disclosure_title">关于通知使用权</string>
-    <string name="disclosure_msg">为了在摄像头周围的岛上显示通知，Camera Island 会读取以下信息：\n\n• 你选择的应用通知的标题、内容、发送者和图标\n• 正在播放的音乐的标题、歌手和专辑封面\n• 计时器、下载等进行中通知的进度\n\n这些内容只在手机上、仅在岛上短暂显示时使用，不会被保存或发送到任何地方。本应用也没有网络权限。\n\n请在下一个页面中开启 Camera Island。</string>
+    <string name="disclosure_msg">为了在摄像头周围的岛上显示通知，Camera Island 会读取以下信息：\n\n• 你选择的应用通知的标题、内容、发送者和图标（关闭弹出通知时，还包括任何应用中正在响起的来电、闹钟和计时器）\n• 正在播放的音乐的标题、歌手和专辑封面\n• 计时器、下载等进行中通知的进度\n\n这些内容只在手机上、仅在岛上短暂显示时使用，不会被保存或发送到任何地方。本应用也没有网络权限。\n\n请在下一个页面中开启 Camera Island。</string>
     <string name="agree_continue">同意并继续</string>
     <string name="cancel">取消</string>
 
@@ -139,4 +139,6 @@
     <string name="copy_adb">复制 adb 命令</string>
     <string name="copy_adb_sum">在通过 USB 连接手机的电脑上运行，然后返回这里</string>
     <string name="copied">已复制。请在电脑终端中运行</string>
+    <string name="restore_popups">系统弹出通知仍处于关闭状态</string>
+    <string name="restore_popups_sum">可能是重新安装前关闭的。点按可复制重新开启的 adb 命令</string>
 </resources>

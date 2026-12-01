@@ -34,6 +34,8 @@ Installing an APK downloaded in the browser is blocked by Play Protect because t
    ```
    adb shell pm grant com.my.island android.permission.WRITE_SECURE_SETTINGS
    ```
+   If you uninstall or force-stop the app while pop-ups are off, they can stay off. Turn them back on with `adb shell settings put global heads_up_notifications_enabled 1`.
+   Before uninstalling, switch **Turn off pop-up notifications** off in the app.
 6. When it's done, you can turn USB debugging and developer options off again.
 
 ## First setup

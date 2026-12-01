@@ -54,6 +54,8 @@ class NotiListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         instance = this
+        HeadsUp.guardCrash(this)
+        watchOverlayPermission()
         applySettings()
         try {
             val msm = getSystemService(MediaSessionManager::class.java)
@@ -66,6 +68,7 @@ class NotiListener : NotificationListenerService() {
         // 이미 떠 있는 진행 중 알림(타이머 등) 불러오기
         try { activeNotifications?.forEach { trackActivity(it) } } catch (_: Exception) {}
         try { updateStatusLeft() } catch (_: Exception) {}
+        rescanUrgent()
         startEvents()
     }
 
@@ -87,7 +90,7 @@ class NotiListener : NotificationListenerService() {
         val chrono = ex.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false)
         val promoted = PROMOTED_FLAG != 0 && (n.flags and PROMOTED_FLAG) != 0
         val cat = n.category
-        val looksLive = max > 0 || indet || chrono || promoted ||
+        val looksLive = isUrgent(n) || max > 0 || indet || chrono || promoted ||
             cat == Notification.CATEGORY_NAVIGATION || cat == Notification.CATEGORY_CALL ||
             cat == Notification.CATEGORY_STOPWATCH || cat == Notification.CATEGORY_PROGRESS
         if (!looksLive) return false
@@ -342,7 +345,8 @@ class NotiListener : NotificationListenerService() {
 
     /** 설정이 바뀌었거나 권한을 방금 켰을 때 섬을 다시 맞춤 */
     fun applySettings() {
-        val isl = ensureIsland() ?: return
+        val isl = ensureIsland()
+        if (isl == null) { HeadsUp.restore(this); return }   // 섬을 못 그리면 팝업을 꺼 두면 안 됨
         isl.post {
             val d = resources.displayMetrics.density
             isl.ringPad = (Prefs.ringPadDp(this) * d).toInt()
@@ -360,6 +364,31 @@ class NotiListener : NotificationListenerService() {
         }
     }
 
+    private var overlayWatcher: android.app.AppOpsManager.OnOpChangedListener? = null
+
+    /** '다른 앱 위에 표시'를 끄면 섬이 사라지므로 팝업을 바로 되돌림. 다시 켜면 섬도 다시 */
+    private fun watchOverlayPermission() {
+        if (overlayWatcher != null) return
+        val w = android.app.AppOpsManager.OnOpChangedListener { _, _ ->
+            main.postDelayed({
+                if (instance == null) return@postDelayed
+                if (!Settings.canDrawOverlays(this)) {
+                    island?.detach()
+                    island = null
+                }
+                applySettings()
+            }, 300)
+        }
+        overlayWatcher = w
+        getSystemService(android.app.AppOpsManager::class.java)
+            .startWatchingMode(android.app.AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, packageName, w)
+    }
+
+    private fun unwatchOverlayPermission() {
+        overlayWatcher?.let { getSystemService(android.app.AppOpsManager::class.java).stopWatchingMode(it) }
+        overlayWatcher = null
+    }
+
     /** 권한 상태와 상관없이 지금 섬이 있는지 */
     fun hasIsland() = ensureIsland() != null
 
@@ -374,7 +403,9 @@ class NotiListener : NotificationListenerService() {
     private fun stopAll() {
         stopMedia()
         stopEvents()
+        unwatchOverlayPermission()
         shownActivities.clear()
+        urgentKeys.clear(); urgentClosed.clear(); urgentSkipped.clear()
     }
 
     private fun stopMedia() {
@@ -469,6 +500,29 @@ class NotiListener : NotificationListenerService() {
     // ======================= 급한 알림 (수신 전화·알람·타이머 종료) =======================
 
     private val urgentKeys = HashSet<String>()
+    private val urgentClosed = HashSet<String>()      // 사용자가 카드를 닫음 → 작은 섬으로만
+    private val urgentSkipped = HashSet<String>()     // 잠금 화면에서 시작됨 → 앱의 전체 화면이 대신 뜸
+
+    /** 지금 울리는 중인지: 전체화면 인텐트가 있거나 수신 전화. 이미 받은 통화(callType 2)는 아님 */
+    private fun isUrgent(n: Notification): Boolean {
+        val callType = n.extras?.getInt("android.callType", 0) ?: 0
+        if (callType == 2) return false
+        return n.fullScreenIntent != null || callType == 1 || callType == 3
+    }
+
+    /** 이미 떠 있는 알림 중 아직 울리는 것을 다시 섬에 */
+    private fun rescanUrgent() {
+        if (!Prefs.enabled(this)) return
+        try { activeNotifications?.forEach { handleUrgent(it) } } catch (_: Exception) {}
+    }
+
+    /** 카드를 밀어 닫았는데 아직 울리면 작은 섬으로 남겨 다시 펼칠 수 있게 */
+    private fun onUrgentClosed(key: String) {
+        urgentClosed.add(key)
+        main.postDelayed({
+            try { activeNotifications?.firstOrNull { it.key == key }?.let { trackActivity(it) } } catch (_: Exception) {}
+        }, 700)
+    }
 
     /**
      * 전체화면 인텐트가 있는 알림(전화 수신, 울리는 알람·타이머)은 원래 화면 위 팝업으로 뜸.
@@ -476,11 +530,25 @@ class NotiListener : NotificationListenerService() {
      */
     private fun handleUrgent(sbn: StatusBarNotification): Boolean {
         val n = sbn.notification ?: return false
-        if (n.fullScreenIntent == null) {
+        if (!isUrgent(n)) {
             endUrgent(sbn.key)                   // 전화를 받아 일반 통화 알림으로 바뀐 경우
             return false
         }
         if (!HeadsUp.suppressed(this) || sbn.packageName == packageName) return false
+        if (sbn.key in urgentClosed || sbn.key in urgentSkipped) return false
+        val isl = ensureIsland() ?: return false
+        if (isl.isHidden) return false
+        // 잠겨 있거나 화면이 꺼져 있으면 앱의 전체 화면이 뜨므로 그 위를 가리지 않음
+        if (sbn.key !in urgentKeys &&
+            (!getSystemService(android.os.PowerManager::class.java).isInteractive ||
+                getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked)) {
+            urgentSkipped.add(sbn.key)
+            return false
+        }
+        // 방해 금지로 막힌 전화는 원래 팝업도 안 뜸
+        val rank = NotificationListenerService.Ranking()
+        if (currentRanking?.getRanking(sbn.key, rank) == true && !rank.matchesInterruptionFilter()) return false
+        if (shownActivities.contains(sbn.key)) untrackActivity(sbn.key)
         val ex = n.extras
         val pkg = sbn.packageName
         val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.takeIf { it.isNotBlank() }
@@ -492,13 +560,15 @@ class NotiListener : NotificationListenerService() {
         val tap = n.contentIntent ?: n.fullScreenIntent
         show(
             IslandInfo(sbn.key, icon, title, text, trailing = appLabel(pkg),
-                onTap = { open(tap) }, actions = actionsOf(n, urgent = true), sticky = true)
+                onTap = tap?.let { t -> { open(t) } }, actions = actionsOf(n, urgent = true), sticky = true)
         )
         urgentKeys.add(sbn.key)
         return true
     }
 
     private fun endUrgent(key: String) {
+        urgentClosed.remove(key)
+        urgentSkipped.remove(key)
         if (!urgentKeys.remove(key)) return
         val isl = island ?: return
         isl.post { isl.dismissAlert(key) }
@@ -601,7 +671,11 @@ class NotiListener : NotificationListenerService() {
             OverlayIsland(this, getSystemService(WindowManager::class.java)).also {
                 it.pendingIntentSender = { pi -> open(pi) }
                 // 전체화면·가로에서 섬이 숨으면 시스템 팝업을 다시 켜서 알림을 놓치지 않게
-                it.onHiddenChanged = { h -> HeadsUp.apply(this, !h) }
+                it.onHiddenChanged = { h ->
+                    HeadsUp.apply(this, !h)
+                    if (!h) main.postDelayed({ rescanUrgent() }, 300)   // 아직 울리는 전화·알람이면 다시 띄움
+                }
+                it.onStickyClosed = { key -> onUrgentClosed(key) }
                 it.attach()
                 island = it
                 it.post {

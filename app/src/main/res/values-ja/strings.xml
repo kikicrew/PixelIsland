@@ -18,7 +18,7 @@
 
     <!-- 通知アクセスの説明 -->
     <string name="disclosure_title">通知へのアクセスについて</string>
-    <string name="disclosure_msg">Camera Island はカメラの周りのアイランドに通知を表示するため、次の情報を読み取ります。\n\n• 選んだアプリの通知のタイトル・本文・送信者・アイコン\n• 再生中の曲のタイトル・アーティスト・アルバムアート\n• タイマーやダウンロードなど進行中の通知の進み具合\n\n読み取った内容はアイランドに少し表示するときだけ端末内で使い、保存したり外部に送信したりしません。インターネットの権限もありません。\n\n次の画面で Camera Island をオンにしてください。</string>
+    <string name="disclosure_msg">Camera Island はカメラの周りのアイランドに通知を表示するため、次の情報を読み取ります。\n\n• 選んだアプリの通知のタイトル・本文・送信者・アイコン（ポップアップをオフにしている間は、すべてのアプリで鳴っている電話・アラーム・タイマーも）\n• 再生中の曲のタイトル・アーティスト・アルバムアート\n• タイマーやダウンロードなど進行中の通知の進み具合\n\n読み取った内容はアイランドに少し表示するときだけ端末内で使い、保存したり外部に送信したりしません。インターネットの権限もありません。\n\n次の画面で Camera Island をオンにしてください。</string>
     <string name="agree_continue">同意して続ける</string>
     <string name="cancel">キャンセル</string>
 
@@ -139,4 +139,6 @@
     <string name="copy_adb">adb コマンドをコピー</string>
     <string name="copy_adb_sum">スマートフォンを USB で接続した PC で実行してから戻ってください</string>
     <string name="copied">コピーしました。PC のターミナルで実行してください</string>
+    <string name="restore_popups">ポップアップがオフのままです</string>
+    <string name="restore_popups_sum">再インストール前にオフになった可能性があります。タップするとオンに戻す adb コマンドをコピーします</string>
 </resources>

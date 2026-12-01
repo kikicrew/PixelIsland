@@ -28,22 +28,18 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
+      # 설치용 APK와 Play 스토어용 AAB. 둘 다 Secrets의 키로 서명
       - name: Build
-        run: gradle :app:assembleDebug --stacktrace
-
-      # Play 스토어 업로드용 AAB (Secrets에 서명 키가 있으면 서명됨)
-      - name: Build release bundle
         env:
           KS_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
-          if [ -n "$KS_B64" ]; then
-            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
-            export RELEASE_KEYSTORE="$RUNNER_TEMP/upload.jks"
-          fi
-          gradle :app:bundleRelease --stacktrace
+          test -n "$KS_B64" || { echo "RELEASE_KEYSTORE_BASE64 secret missing"; exit 1; }
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
+          export RELEASE_KEYSTORE="$RUNNER_TEMP/release.p12"
+          gradle :app:assembleRelease :app:bundleRelease --stacktrace
           cp app/build/outputs/bundle/release/app-release.aab CameraIsland.aab
 
       - uses: actions/upload-artifact@v4
@@ -52,7 +48,7 @@ jobs:
           path: CameraIsland.aab
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk PixelIsland.apk
+        run: cp app/build/outputs/apk/release/app-release.apk PixelIsland.apk
 
       - uses: actions/upload-artifact@v4
         with:

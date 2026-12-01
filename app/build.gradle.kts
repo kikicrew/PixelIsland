@@ -11,21 +11,12 @@ android {
         applicationId = "com.my.island"
         minSdk = 30
         targetSdk = 36
-        versionCode = 27
-        versionName = "9.3"
+        versionCode = 28
+        versionName = "9.4"
     }
 
-    // 고정 서명 키: 새로 빌드한 APK를 지우지 않고 덮어 설치할 수 있게 함
+    // 서명 키는 저장소에 두지 않음. GitHub 저장소 Secrets에 있고 Actions가 빌드할 때만 씀
     signingConfigs {
-        getByName("debug") {
-            storeFile = file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
-        }
-
-        // Play 스토어 업로드용 서명 키. GitHub 저장소 Secrets에 넣어 두면 Actions가 사용함
-        // (없으면 서명 없는 AAB가 만들어지고, debug APK는 그대로 빌드됨)
         val ks = System.getenv("RELEASE_KEYSTORE")
         if (!ks.isNullOrBlank() && file(ks).exists()) {
             create("release") {

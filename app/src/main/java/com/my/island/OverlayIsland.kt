@@ -907,7 +907,6 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         val side = (eventW() - camW()) / 2 - dpi(16)
         eLabel.maxWidth = side
         eValue.maxWidth = side
-        cText.maxWidth = (compactW() - camW()) / 2 - dpi(10)
 
         for (v in listOf(alertView, mediaView, actView)) {
             v.layoutParams = (v.layoutParams as FrameLayout.LayoutParams).apply { width = expW() }
@@ -1142,6 +1141,16 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
 
     // ======================= 내용 채우기 =======================
 
+    /** 작은 섬 오른쪽 글자. 카메라 오른쪽 자리에 다 들어가도록 길면 글자를 줄임 (10:00, -0:12 등이 잘리지 않게) */
+    private fun setCompactText(t: String) {
+        val room = max(0, compactSides().second - camW() / 2 - dpi(4) - (dpi(10) + ringPad))
+        var sp = 13f
+        cText.textSize = sp
+        while (sp > 9f && cText.paint.measureText(t) > room) { sp -= 0.5f; cText.textSize = sp }
+        cText.maxWidth = room + dpi(2)
+        if (cText.text.toString() != t) cText.text = t
+    }
+
     private fun bindCompact(p: Any) {
         when (p) {
             is MediaState -> {
@@ -1178,7 +1187,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
                 cWave.visibility = View.GONE
                 cWave.playing = false
                 cText.visibility = View.VISIBLE
-                cText.text = p.trailingText()
+                setCompactText(p.trailingText())
                 cText.setTextColor(p.accent)
             }
         }
@@ -1347,7 +1356,7 @@ class OverlayIsland(ctx: Context, private val wm: WindowManager) : FrameLayout(c
         when (val p = primary()) {
             is MediaState -> if (shape == Shape.EXPANDED) updatePosition()
             is ActivityState -> if (p.chronoBase != null) {
-                cText.text = p.trailingText()
+                setCompactText(p.trailingText())
                 if (shape == Shape.EXPANDED) xBig.text = p.chrono()
             }
         }

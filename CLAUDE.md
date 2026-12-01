@@ -27,8 +27,8 @@ Pixel 8 Pro(Android 17)에서 카메라 펀치홀 주변에 아이폰 다이나�
 - AGP 8.10.1, Kotlin 2.0.21, compileSdk/targetSdk 36, minSdk 30. Gradle wrapper가 없음.
 - 빌드는 로컬에서 하지 않음 (사용자 선호, 그리고 경로에 한글이 있어 AGP가 거부함).
   커밋 → push → Actions 빌드 → `gh release download build-N -p PixelIsland.apk` → adb 설치.
-- 디버그 서명은 `app/debug.keystore` 고정 (덮어 설치 가능).
-- 설치: `adb install -r app/build/outputs/apk/debug/app-debug.apk`
+- 서명 키는 저장소에 없음. GitHub Secrets(`RELEASE_*`)에 있고 Actions가 release APK를 서명 (덮어 설치 가능). 키 파일을 커밋하지 말 것.
+- 설치: `adb install -r PixelIsland.apk`
 - GitHub Actions(`.github/workflows/build.yml`)가 push마다 APK를 빌드해 Releases(build-N)에 올리고, 릴리스 AAB도 만든다.
 - 알림 접근 권한 때문에 브라우저로 받은 APK는 Play 프로텍트가 막는다 → adb로 설치해야 함.
 
